@@ -12,6 +12,13 @@ export function hasNativeRFinder(): boolean {
     return !!nativeRFinder?.available;
 }
 
+export async function resolveRetInstallation(executable: string): Promise<RInstallation | undefined> {
+    if (!nativeRFinder?.available) {
+        return undefined;
+    }
+    return convertNativeEnvToRInstallation(await nativeRFinder.resolve(executable));
+}
+
 export async function* discoverRetInstallations(log: vscode.LogOutputChannel): AsyncGenerator<RInstallation> {
     if (!nativeRFinder?.available) {
         return;

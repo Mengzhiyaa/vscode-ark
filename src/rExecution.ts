@@ -10,6 +10,7 @@ import type {
     RuntimeErrorBehavior,
 } from './types/supervisor-api';
 import { R_LANGUAGE_ID } from './languageIds';
+import { isSyntacticRName } from './rNames';
 
 const READY_STATES = new Set(['ready', 'idle', 'busy']);
 export const RuntimeCodeExecutionModeValue = {
@@ -25,19 +26,27 @@ export const RuntimeErrorBehaviorValue = {
 } as const;
 
 export function getActiveRSession(services: ILanguageContributionServices): ILanguageRuntimeSession | undefined {
+    const isReadyConsole = (session: ILanguageRuntimeSession | undefined): session is ILanguageRuntimeSession => {
+        return (
+            !!session &&
+            session.runtimeMetadata.languageId === R_LANGUAGE_ID &&
+            session.metadata.sessionMode === 'console' &&
+            READY_STATES.has(session.state)
+        );
+    };
     const foreground = services.runtimeSessionService.foregroundSession;
-    if (foreground?.runtimeMetadata.languageId === R_LANGUAGE_ID && READY_STATES.has(foreground.state)) {
+    if (isReadyConsole(foreground)) {
         return foreground;
     }
 
     const consoleSession = services.runtimeSessionService.getConsoleSessionForLanguage(R_LANGUAGE_ID);
-    if (consoleSession && READY_STATES.has(consoleSession.state)) {
+    if (isReadyConsole(consoleSession)) {
         return consoleSession;
     }
 
-    return services.runtimeSessionService.activeSessions.find((session) => {
-        return session.runtimeMetadata.languageId === R_LANGUAGE_ID && READY_STATES.has(session.state);
-    });
+    return [...services.runtimeSessionService.activeSessions]
+        .sort((left, right) => right.created - left.created)
+        .find(isReadyConsole);
 }
 
 export async function executeRCode(
@@ -152,5 +161,5 @@ export function defaultRVariableName(filePath: string): string {
     if (!sanitized) {
         return 'r_object';
     }
-    return /^[0-9]/.test(sanitized) ? `_${sanitized}` : sanitized;
+    return isSyntacticRName(sanitized) ? sanitized : `r_${sanitized}`;
 }

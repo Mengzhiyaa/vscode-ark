@@ -489,6 +489,7 @@
       "properties": {
         "ark.r.path": {
           "type": "string",
+          "scope": "machine-overridable",
           "default": "",
           "description": "Path to R binary (e.g., /usr/local/bin/R). Leave empty to use RET-based auto-detection."
         },

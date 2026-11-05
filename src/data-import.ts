@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { isSyntacticRName, R_RESERVED_NAMES } from './rNames';
+export { R_RESERVED_NAMES } from './rNames';
 import type {
     IDataImporter,
     IDataImportRequest,
@@ -67,38 +69,6 @@ export function escapeRString(value: string): string {
 }
 
 /**
- * R's reserved words, which cannot be assigned to: 'if <- read_csv(...)' is a parse error and
- * 'TRUE <- read_csv(...)' is an invalid left-hand side. `T` and `F` are absent because they are
- * ordinary (if ill-advised) variables.
- *
- * This is R's full list rather than only the words Positron can derive from a file name. The dotted
- * entries are unreachable today, since a derived name is ASCII letters, digits and underscores, but
- * a complete list is easier to check against the language definition than a filtered one.
- */
-export const R_RESERVED_NAMES = [
-    'if',
-    'else',
-    'repeat',
-    'while',
-    'function',
-    'for',
-    'next',
-    'break',
-    'in',
-    'TRUE',
-    'FALSE',
-    'NULL',
-    'Inf',
-    'NaN',
-    'NA',
-    'NA_integer_',
-    'NA_real_',
-    'NA_complex_',
-    'NA_character_',
-    '...',
-];
-
-/**
  * Whether a quoted path literal names a tab-separated file, which readr has a dedicated reader
  * for. The literal's closing quote is part of the match, so the check cannot be fooled by a
  * directory named `x.tsv` in the middle of the path.
@@ -107,15 +77,9 @@ function isTabSeparated(pathLiteral: string): boolean {
     return /\.tsv"$/i.test(pathLiteral);
 }
 
-/**
- * R names that need no backticks: a letter, or a dot not followed by a digit, then letters, digits,
- * dots and underscores. A name like `.2foo` is not syntactic and has to be backticked.
- */
-const SYNTACTIC_R_NAME = /^(?:[a-zA-Z]|\.(?![0-9]))[a-zA-Z0-9._]*$/;
-
 /** Renders a column reference, backticked when the name is not syntactic (or is reserved). */
 function rColumn(columnName: string): string {
-    if (SYNTACTIC_R_NAME.test(columnName) && !R_RESERVED_NAMES.includes(columnName)) {
+    if (isSyntacticRName(columnName)) {
         return columnName;
     }
     return '`' + columnName.replace(/\\/g, '\\\\').replace(/`/g, '\\`') + '`';

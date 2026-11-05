@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ILanguageContributionServices } from './types/supervisor-api';
 import { defaultRVariableName } from './rExecution';
+import { R_RESERVED_NAMES, SYNTACTIC_R_NAME } from './rNames';
 import { loadRDataFile, loadRdsFileWithVariable } from './commands';
 
 type RDataKind = 'workspace' | 'object';
@@ -110,7 +111,8 @@ function getConfirmHtml(fileName: string, kind: RDataKind, variableName?: string
         <button id="load">Load</button>
         <script>
             const vscode = acquireVsCodeApi();
-            const valid = /^[a-zA-Z._][a-zA-Z0-9._]*$/;
+            const valid = ${SYNTACTIC_R_NAME};
+            const reserved = ${JSON.stringify(R_RESERVED_NAMES)};
             document.getElementById('load').addEventListener('click', () => {
                 const input = document.getElementById('varName');
                 if (!input) {
@@ -118,7 +120,7 @@ function getConfirmHtml(fileName: string, kind: RDataKind, variableName?: string
                     return;
                 }
                 const value = input.value.trim();
-                if (!valid.test(value)) {
+                if (!valid.test(value) || reserved.includes(value)) {
                     document.getElementById('error').textContent = 'Invalid R variable name';
                     return;
                 }

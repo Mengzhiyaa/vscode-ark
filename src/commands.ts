@@ -12,6 +12,7 @@ import {
 } from './rExecution';
 import { refreshRTestthatContexts } from './contexts';
 import { UnsavedScriptFiles } from './unsavedScriptFiles';
+import { isSyntacticRName } from './rNames';
 
 export function registerRCommands(
     context: vscode.ExtensionContext,
@@ -114,6 +115,9 @@ export async function loadRdsFileWithVariable(
     }
 
     const name = variableName || defaultRVariableName(filePath);
+    if (!isSyntacticRName(name)) {
+        throw new Error(`Invalid R variable name: ${name}`);
+    }
     await executeRCode(services, `${name} <- readRDS(${quoteRString(filePath)})`, {
         focus: true,
         source: 'r.loadRdsFile',

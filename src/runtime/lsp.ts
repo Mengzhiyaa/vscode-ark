@@ -297,7 +297,8 @@ export class RLanguageLsp implements ILanguageLsp {
             socket.on('error', (error) => {
                 out.reject(error);
             });
-            socket.connect(port);
+            // Supervisor binds the Ark server to this IPv4 loopback address.
+            socket.connect(port, '127.0.0.1');
 
             return out.promise;
         };

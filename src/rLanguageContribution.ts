@@ -43,6 +43,7 @@ import {
     isRRuntimeCacheable,
     promptForRPath,
     rRuntimeDiscoverer,
+    resolveRInstallation,
 } from './runtime/provider';
 import { setNativeRFinder } from './runtime/provider-ret';
 import {
@@ -50,7 +51,6 @@ import {
     friendlyReason,
     getMetadataExtra,
     isPixiMetadata,
-    probeRInstallation,
     type PersistedRMetadataExtra,
     RInstallation,
     type RInstallationSource,
@@ -137,17 +137,26 @@ function refreshInstallationFromProbe(installation: RInstallation, validatedInst
     installation.reasonRejected = validatedInstallation.reasonRejected;
     installation.packagerMetadata = validatedInstallation.packagerMetadata ?? installation.packagerMetadata;
     installation.locatorMetadata = validatedInstallation.locatorMetadata ?? installation.locatorMetadata;
+    installation.startupCommand = validatedInstallation.startupCommand ?? installation.startupCommand;
+    installation.environmentVariables = validatedInstallation.environmentVariables ?? installation.environmentVariables;
+    installation.rversionsOverlay = validatedInstallation.rversionsOverlay ?? installation.rversionsOverlay;
+    installation.manager = validatedInstallation.manager ?? installation.manager;
     installation.source = installation.source ?? validatedInstallation.source;
 
-    if (installation.retPayload) {
+    if (installation.retPayload || validatedInstallation.retPayload) {
         installation.retPayload = {
             ...installation.retPayload,
+            ...validatedInstallation.retPayload,
             executable: installation.binpath,
             home: installation.homepath,
             version: installation.version,
             scriptPath: installation.scriptpath,
             orthogonal: installation.orthogonal,
-            locatorMetadata: installation.retPayload.locatorMetadata ?? installation.locatorMetadata,
+            locatorMetadata: installation.locatorMetadata,
+            startupCommand: installation.startupCommand,
+            environmentVariables: installation.environmentVariables,
+            rversionsOverlay: installation.rversionsOverlay,
+            manager: installation.manager,
         };
     }
 }
@@ -403,12 +412,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
             throw new Error(`R home does not exist: ${installation.homepath}`);
         }
 
-        const validatedInstallation = await probeRInstallation(
-            installation.binpath,
-            createValidationLogChannel(),
-            installation.reasonDiscovered,
-            installation.packagerMetadata,
-        );
+        const validatedInstallation = await resolveRInstallation(installation.binpath, createValidationLogChannel());
         if (!validatedInstallation) {
             throw new Error(`R installation at ${installation.binpath} is not a valid R installation`);
         }
