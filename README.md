@@ -6,6 +6,9 @@ Standalone R language extension for VS Code, built on top of the local
 ## Development
 
 - Install dependencies with `npm install`.
+- Format the repository with `npm run format`, or check formatting without writing files with `npm run format:check`.
+  Formatting uses [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) and covers the extension and `webview/`.
+  It respects `.gitignore` and excludes generated protocol types, the copied Supervisor API, and generated grammars.
 - Sync the supervisor public API types with `npm run sync:supervisor-api -- ../vscode-supervisor`.
 - Build the R Monaco support bundle with `npm run build:webview`.
 - Build the extension bundle with `npm run build`.

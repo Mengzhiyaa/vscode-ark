@@ -12,19 +12,11 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "$lib/*": [
-        "./src/lib/*"
-      ]
+      "$lib/*": ["./src/lib/*"]
     },
-    "types": [
-      "vite/client"
-    ]
+    "types": ["vite/client"]
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.d.ts",
-    "src/vite-env.d.ts"
-  ],
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/vite-env.d.ts"],
   "references": [
     {
       "path": "./tsconfig.node.json"

@@ -119,17 +119,10 @@ export interface RInstallationOptions {
 
 function parseVersionParts(version: string): [number, number, number] {
     const [major = '0', minor = '0', patch = '0'] = version.split('.');
-    return [
-        Number.parseInt(major, 10) || 0,
-        Number.parseInt(minor, 10) || 0,
-        Number.parseInt(patch, 10) || 0,
-    ];
+    return [Number.parseInt(major, 10) || 0, Number.parseInt(minor, 10) || 0, Number.parseInt(patch, 10) || 0];
 }
 
-function isVersionGreaterThanOrEqual(
-    version: string,
-    minimumVersion: string,
-): boolean {
+function isVersionGreaterThanOrEqual(version: string, minimumVersion: string): boolean {
     const [major, minor, patch] = parseVersionParts(version);
     const [minimumMajor, minimumMinor, minimumPatch] = parseVersionParts(minimumVersion);
 
@@ -193,16 +186,12 @@ export class RInstallation {
         this.locatorMetadata = options.locatorMetadata;
         this.rversionsOverlay = options.rversionsOverlay;
         this.startupCommand = options.startupCommand;
-        this.environmentVariables = options.environmentVariables
-            ? { ...options.environmentVariables }
-            : undefined;
+        this.environmentVariables = options.environmentVariables ? { ...options.environmentVariables } : undefined;
         this.packagerMetadata =
-            options.packagerMetadata ??
-            convertLocatorMetadataToPackagerMetadata(options.locatorMetadata);
+            options.packagerMetadata ?? convertLocatorMetadataToPackagerMetadata(options.locatorMetadata);
         this.default = isConfiguredDefaultRPath(options.binpath);
         this.orthogonal = options.orthogonal ?? computeOrthogonality(options.homepath);
-        this.supported = options.supported ??
-            isVersionGreaterThanOrEqual(this.version, MINIMUM_R_VERSION);
+        this.supported = options.supported ?? isVersionGreaterThanOrEqual(this.version, MINIMUM_R_VERSION);
         this.reasonRejected = options.reasonRejected ?? null;
         this.usable = options.usable ?? true;
 
@@ -402,9 +391,7 @@ export function convertPackagerMetadataToLocatorMetadata(
     };
 }
 
-function getRetKindFromPackagerMetadata(
-    packagerMetadata?: PackagerMetadata,
-): NativeREnvInfo['kind'] | undefined {
+function getRetKindFromPackagerMetadata(packagerMetadata?: PackagerMetadata): NativeREnvInfo['kind'] | undefined {
     if (!packagerMetadata) {
         return undefined;
     }
@@ -442,12 +429,8 @@ function createRetPayloadFromInstallation(installation: RInstallation): NativeRE
             knownExecutables: installation.retPayload.knownExecutables
                 ? [...installation.retPayload.knownExecutables]
                 : undefined,
-            symlinks: installation.retPayload.symlinks
-                ? [...installation.retPayload.symlinks]
-                : undefined,
-            discoveredBy: installation.retPayload.discoveredBy
-                ? [...installation.retPayload.discoveredBy]
-                : undefined,
+            symlinks: installation.retPayload.symlinks ? [...installation.retPayload.symlinks] : undefined,
+            discoveredBy: installation.retPayload.discoveredBy ? [...installation.retPayload.discoveredBy] : undefined,
             locatorMetadata: installation.retPayload.locatorMetadata
                 ? { ...installation.retPayload.locatorMetadata }
                 : undefined,
@@ -461,8 +444,7 @@ function createRetPayloadFromInstallation(installation: RInstallation): NativeRE
     }
 
     const locatorMetadata =
-        installation.locatorMetadata ??
-        convertPackagerMetadataToLocatorMetadata(installation.packagerMetadata);
+        installation.locatorMetadata ?? convertPackagerMetadataToLocatorMetadata(installation.packagerMetadata);
 
     return {
         displayName: installation.displayName,
@@ -480,9 +462,7 @@ function createRetPayloadFromInstallation(installation: RInstallation): NativeRE
         rversionsOverlay: installation.rversionsOverlay ? { ...installation.rversionsOverlay } : undefined,
         scriptPath: installation.scriptpath,
         startupCommand: installation.startupCommand,
-        environmentVariables: installation.environmentVariables
-            ? { ...installation.environmentVariables }
-            : undefined,
+        environmentVariables: installation.environmentVariables ? { ...installation.environmentVariables } : undefined,
         orthogonal: installation.orthogonal,
     };
 }
@@ -546,9 +526,7 @@ export function convertNativeEnvToRInstallation(env: NativeREnvInfo): RInstallat
             rversionsOverlay: env.rversionsOverlay ? { ...env.rversionsOverlay } : undefined,
             scriptPath: env.scriptPath ?? undefined,
             startupCommand: env.startupCommand ?? undefined,
-            environmentVariables: env.environmentVariables
-                ? { ...env.environmentVariables }
-                : undefined,
+            environmentVariables: env.environmentVariables ? { ...env.environmentVariables } : undefined,
             orthogonal: env.orthogonal ?? undefined,
             error: env.error ?? undefined,
         },
@@ -613,8 +591,7 @@ export async function probeRInstallation(
     }
 
     const resolvedReasonDiscovered =
-        reasonDiscovered ??
-        inferReasonDiscoveredFromRBinary(realPath, resolvedPackagerMetadata);
+        reasonDiscovered ?? inferReasonDiscoveredFromRBinary(realPath, resolvedPackagerMetadata);
 
     return new RInstallation({
         binpath: realPath,
@@ -622,7 +599,9 @@ export async function probeRInstallation(
         version,
         arch,
         current: false,
-        source: getSourceFromPackagerMetadata(resolvedPackagerMetadata) ?? getSourceFromDiscoveryReason(resolvedReasonDiscovered?.[0]),
+        source:
+            getSourceFromPackagerMetadata(resolvedPackagerMetadata) ??
+            getSourceFromDiscoveryReason(resolvedReasonDiscovered?.[0]),
         reasonDiscovered: resolvedReasonDiscovered,
         packagerMetadata: resolvedPackagerMetadata,
         locatorMetadata: convertPackagerMetadataToLocatorMetadata(resolvedPackagerMetadata),
@@ -653,9 +632,7 @@ function getSourceFromDiscoveryReason(reason?: ReasonDiscovered): RInstallationS
     }
 }
 
-function getSourceFromPackagerMetadata(
-    packagerMetadata?: PackagerMetadata,
-): RInstallationSource | undefined {
+function getSourceFromPackagerMetadata(packagerMetadata?: PackagerMetadata): RInstallationSource | undefined {
     if (!packagerMetadata) {
         return undefined;
     }
@@ -806,9 +783,10 @@ function inferReasonDiscoveredFromRBinary(
 
 function isRBinaryOnPath(rBinPath: string): boolean {
     try {
-        const resolvedPath = os.platform() === 'win32'
-            ? execSync('where R', { encoding: 'utf8', timeout: 5000 }).trim().split('\n')[0]?.trim()
-            : execSync('which R', { encoding: 'utf8', timeout: 5000 }).trim();
+        const resolvedPath =
+            os.platform() === 'win32'
+                ? execSync('where R', { encoding: 'utf8', timeout: 5000 }).trim().split('\n')[0]?.trim()
+                : execSync('which R', { encoding: 'utf8', timeout: 5000 }).trim();
         return !!resolvedPath && fs.existsSync(resolvedPath) && fs.realpathSync(resolvedPath) === rBinPath;
     } catch {
         return false;
@@ -844,10 +822,7 @@ function getRVersion(rBinPath: string): string | undefined {
     }
 }
 
-function getRArchitecture(
-    rBinPath: string,
-    _log: vscode.LogOutputChannel,
-): string | undefined {
+function getRArchitecture(rBinPath: string, _log: vscode.LogOutputChannel): string | undefined {
     if (os.platform() !== 'darwin') {
         return undefined;
     }

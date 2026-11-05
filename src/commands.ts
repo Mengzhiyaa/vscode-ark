@@ -88,10 +88,7 @@ export function registerRCommands(
     ];
 }
 
-export async function loadRDataFile(
-    services: ILanguageContributionServices,
-    resource: vscode.Uri,
-): Promise<void> {
+export async function loadRDataFile(services: ILanguageContributionServices, resource: vscode.Uri): Promise<void> {
     const filePath = await getFilePathForCommand(resource);
     if (!filePath) {
         throw new Error(`File not found or invalid path: ${resource.toString()}`);
@@ -152,14 +149,22 @@ async function sourceCurrentFile(
     unsavedScripts: UnsavedScriptFiles,
     resource?: vscode.Uri,
 ): Promise<void> {
-    const document = resource ? await vscode.workspace.openTextDocument(resource) : vscode.window.activeTextEditor?.document;
-    if (!document) { return; }
-    if (!document.isUntitled && document.isDirty && !(await document.save())) { return; }
+    const document = resource
+        ? await vscode.workspace.openTextDocument(resource)
+        : vscode.window.activeTextEditor?.document;
+    if (!document) {
+        return;
+    }
+    if (!document.isUntitled && document.isDirty && !(await document.save())) {
+        return;
+    }
     let scratch: string | undefined;
     try {
         scratch = document.isUntitled ? await unsavedScripts.write(document) : undefined;
-        const filePath = scratch ?? await getFilePathForCommand(document.uri);
-        if (!filePath) { return; }
+        const filePath = scratch ?? (await getFilePathForCommand(document.uri));
+        if (!filePath) {
+            return;
+        }
         await executeRCode(services, `source(${quoteRString(filePath)}${echo ? ', echo = TRUE' : ''})`, {
             focus: false,
             source: echo ? 'r.sourceCurrentFileWithEcho' : 'r.sourceCurrentFile',
@@ -168,14 +173,13 @@ async function sourceCurrentFile(
             waitForCompletion: true,
         });
     } finally {
-        if (scratch) { await unsavedScripts.finished(scratch); }
+        if (scratch) {
+            await unsavedScripts.finished(scratch);
+        }
     }
 }
 
-async function renderRMarkdown(
-    services: ILanguageContributionServices,
-    resource?: vscode.Uri,
-): Promise<void> {
+async function renderRMarkdown(services: ILanguageContributionServices, resource?: vscode.Uri): Promise<void> {
     const filePath = await getFilePathForCommand(resource);
     if (!filePath) {
         vscode.window.showWarningMessage('Cannot render a file that has not been saved.');
@@ -256,7 +260,7 @@ async function insertSection(): Promise<void> {
     section += '-'.repeat(Math.max(4, targetWidth - section.length));
     section += '\n\n';
 
-    await editor.edit(editBuilder => {
+    await editor.edit((editBuilder) => {
         editBuilder.replace(editor.selection, editor.document.getText(editor.selection) + section);
     });
 }

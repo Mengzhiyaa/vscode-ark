@@ -17,6 +17,7 @@ docs/**
 package-lock.json
 tsconfig.json
 eslint.config.mjs
+.oxfmtrc.json
 esbuild.mjs
 webpack.config.js
 scripts/**

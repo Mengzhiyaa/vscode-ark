@@ -54,18 +54,42 @@ function makeSessionMetadata(): IRuntimeSessionMetadata {
 
 function makeLogChannel(): vscode.LogOutputChannel {
     return {
-        trace() { return; },
-        debug() { return; },
-        info() { return; },
-        warn() { return; },
-        error() { return; },
-        append() { return; },
-        appendLine() { return; },
-        replace() { return; },
-        clear() { return; },
-        show() { return; },
-        hide() { return; },
-        dispose() { return; },
+        trace() {
+            return;
+        },
+        debug() {
+            return;
+        },
+        info() {
+            return;
+        },
+        warn() {
+            return;
+        },
+        error() {
+            return;
+        },
+        append() {
+            return;
+        },
+        appendLine() {
+            return;
+        },
+        replace() {
+            return;
+        },
+        clear() {
+            return;
+        },
+        show() {
+            return;
+        },
+        hide() {
+            return;
+        },
+        dispose() {
+            return;
+        },
         name: 'test',
         logLevel: vscode.LogLevel.Info,
         onDidChangeLogLevel: (() => new vscode.Disposable(() => {})) as vscode.Event<vscode.LogLevel>,

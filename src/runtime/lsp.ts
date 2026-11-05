@@ -29,11 +29,7 @@ import { VirtualDocumentProvider } from './virtual-documents';
 import { RStatementRangeProvider } from './statement-range';
 import { RInputBoundaryProvider } from './input-boundaries';
 import { RHelpTopicProvider } from './help';
-import {
-    getArkLspSettings,
-    mapArkLspConfiguration,
-    toLanguageClientTrace,
-} from './lsp-settings';
+import { getArkLspSettings, mapArkLspConfiguration, toLanguageClientTrace } from './lsp-settings';
 
 const LANGUAGE_LSP_STATE = {
     Uninitialized: 'uninitialized' as LanguageLspState,
@@ -94,11 +90,7 @@ export function getDocumentSelectorForSession(notebookUri?: vscode.Uri): Documen
         return R_DOCUMENT_SELECTORS;
     }
 
-    return [
-        { language: 'r', pattern: notebookUri.fsPath },
-        VDOC_SELECTOR,
-        { language: 'r', scheme: 'inmemory' },
-    ];
+    return [{ language: 'r', pattern: notebookUri.fsPath }, VDOC_SELECTOR, { language: 'r', scheme: 'inmemory' }];
 }
 
 export function shouldHandleLspDiagnostics(uri: vscode.Uri): boolean {
@@ -116,10 +108,7 @@ export function shouldHandleLspDiagnostics(uri: vscode.Uri): boolean {
     return true;
 }
 
-export function shouldProvideCompletionForDocument(
-    documentUri: vscode.Uri,
-    notebookUri?: vscode.Uri,
-): boolean {
+export function shouldProvideCompletionForDocument(documentUri: vscode.Uri, notebookUri?: vscode.Uri): boolean {
     if (!notebookUri) {
         if (documentUri.scheme === 'file') {
             const baseName = path.basename(documentUri.fsPath);
@@ -128,20 +117,14 @@ export function shouldProvideCompletionForDocument(
             }
         }
 
-        if (
-            documentUri.scheme === 'inmemory' &&
-            NOTEBOOK_REPL_PATTERN.test(documentUri.path)
-        ) {
+        if (documentUri.scheme === 'inmemory' && NOTEBOOK_REPL_PATTERN.test(documentUri.path)) {
             return false;
         }
 
         return true;
     }
 
-    if (
-        documentUri.scheme === 'inmemory' &&
-        !NOTEBOOK_REPL_PATTERN.test(documentUri.path)
-    ) {
+    if (documentUri.scheme === 'inmemory' && !NOTEBOOK_REPL_PATTERN.test(documentUri.path)) {
         return false;
     }
 
@@ -204,8 +187,7 @@ export class RLanguageLsp implements ILanguageLsp {
         logChannel: vscode.LogOutputChannel,
     ) {
         this.languageClientName =
-            `R language client (${this._version}) for session ` +
-            `${_dynState.sessionName} - '${_metadata.sessionId}'`;
+            `R language client (${this._version}) for session ` + `${_dynState.sessionName} - '${_metadata.sessionId}'`;
         this._logChannel = logChannel;
     }
 
@@ -230,7 +212,7 @@ export class RLanguageLsp implements ILanguageLsp {
 
         return {
             rootUri: root?.uri.toString(),
-            workspaceFolders: vscode.workspace.workspaceFolders?.map(folder => ({
+            workspaceFolders: vscode.workspace.workspaceFolders?.map((folder) => ({
                 uri: folder.uri.toString(),
                 name: folder.name,
             })),
@@ -257,10 +239,7 @@ export class RLanguageLsp implements ILanguageLsp {
         }
     }
 
-    private scheduleConfigurationRefresh(
-        client: LanguageClient,
-        notifyServer: boolean,
-    ): void {
+    private scheduleConfigurationRefresh(client: LanguageClient, notifyServer: boolean): void {
         // vscode-languageclient also watches configuration changes for its
         // legacy `positron.r.trace.server` setting. Apply Ark's canonical value
         // after the current event has reached every listener so it wins without
@@ -272,10 +251,7 @@ export class RLanguageLsp implements ILanguageLsp {
         });
     }
 
-    private async refreshConfiguration(
-        client: LanguageClient,
-        notifyServer: boolean,
-    ): Promise<void> {
+    private async refreshConfiguration(client: LanguageClient, notifyServer: boolean): Promise<void> {
         if (this.client !== client) {
             return;
         }
@@ -307,7 +283,7 @@ export class RLanguageLsp implements ILanguageLsp {
      */
     public async activate(port: number): Promise<void> {
         this._inputBoundaryProvider = undefined;
-        this.activationDisposables.forEach(disposable => disposable.dispose());
+        this.activationDisposables.forEach((disposable) => disposable.dispose());
         this.activationDisposables = [];
 
         const consoleBridge = this.consoleLspBridge;
@@ -333,8 +309,8 @@ export class RLanguageLsp implements ILanguageLsp {
             synchronize: notebookUri
                 ? undefined
                 : {
-                    fileEvents: vscode.workspace.createFileSystemWatcher('**/*.R'),
-                },
+                      fileEvents: vscode.workspace.createFileSystemWatcher('**/*.R'),
+                  },
             outputChannel: getLspOutputChannel(),
             revealOutputChannelOn: RevealOutputChannelOn.Never,
             errorHandler: new RErrorHandler(this._version, port, this._logChannel),
@@ -345,7 +321,10 @@ export class RLanguageLsp implements ILanguageLsp {
                         // Quarto waits for a diagnostics change even when squiggles are suppressed.
                         return next(uri, []);
                     }
-                    if ((uri.scheme === 'inmemory' && uri.authority === 'console') || !shouldHandleLspDiagnostics(uri)) {
+                    if (
+                        (uri.scheme === 'inmemory' && uri.authority === 'console') ||
+                        !shouldHandleLspDiagnostics(uri)
+                    ) {
                         return undefined;
                     }
 
@@ -385,9 +364,7 @@ export class RLanguageLsp implements ILanguageLsp {
                         }
 
                         return params.items.map((item, index) => {
-                            const resource = item.scopeUri
-                                ? vscode.Uri.parse(item.scopeUri)
-                                : undefined;
+                            const resource = item.scopeUri ? vscode.Uri.parse(item.scopeUri) : undefined;
                             return mapArkLspConfiguration(
                                 item.section ?? undefined,
                                 fallback[index],
@@ -409,62 +386,66 @@ export class RLanguageLsp implements ILanguageLsp {
         this.log(message);
         getLspOutputChannel().appendLine(
             `\n=== R Language Server session ${this._metadata.sessionId} ` +
-            `(${this._dynState.sessionName}), port ${port}, ${new Date().toISOString()} ===`,
+                `(${this._dynState.sessionName}), port ${port}, ${new Date().toISOString()} ===`,
         );
 
         this.client = new LanguageClient(id, this.languageClientName, serverOptions, clientOptions);
         const client = this.client;
 
-        this.activationDisposables.push(vscode.workspace.onDidChangeConfiguration((event) => {
-            const canonicalChanged = event.affectsConfiguration('ark.lsp');
-            const compatibilityChanged = [
-                'positron.r.diagnostics',
-                'positron.r.symbols',
-                'positron.r.workspaceSymbols',
-                'positron.r.trace.server',
-            ].some((section) => event.affectsConfiguration(section));
-            if (!canonicalChanged && !compatibilityChanged) {
-                return;
-            }
+        this.activationDisposables.push(
+            vscode.workspace.onDidChangeConfiguration((event) => {
+                const canonicalChanged = event.affectsConfiguration('ark.lsp');
+                const compatibilityChanged = [
+                    'positron.r.diagnostics',
+                    'positron.r.symbols',
+                    'positron.r.workspaceSymbols',
+                    'positron.r.trace.server',
+                ].some((section) => event.affectsConfiguration(section));
+                if (!canonicalChanged && !compatibilityChanged) {
+                    return;
+                }
 
-            this.scheduleConfigurationRefresh(client, true);
-        }));
+                this.scheduleConfigurationRefresh(client, true);
+            }),
+        );
 
         const out = new PromiseHandles<void>();
         this._initializing = out.promise;
 
-        this.activationDisposables.push(this.client.onDidChangeState((event) => {
-            const oldState = this._state;
-            switch (event.newState) {
-                case State.Starting:
-                    this.setState(LANGUAGE_LSP_STATE.Starting);
-                    break;
-                case State.Running:
-                    if (this._initializing) {
-                        this.log(`${this.languageClientName} init successful`, vscode.LogLevel.Debug);
-                        this._initializing = undefined;
-                        if (this.client) {
-                            this.registerPositronLspExtensions(this.client);
-                            this.scheduleConfigurationRefresh(this.client, false);
+        this.activationDisposables.push(
+            this.client.onDidChangeState((event) => {
+                const oldState = this._state;
+                switch (event.newState) {
+                    case State.Starting:
+                        this.setState(LANGUAGE_LSP_STATE.Starting);
+                        break;
+                    case State.Running:
+                        if (this._initializing) {
+                            this.log(`${this.languageClientName} init successful`, vscode.LogLevel.Debug);
+                            this._initializing = undefined;
+                            if (this.client) {
+                                this.registerPositronLspExtensions(this.client);
+                                this.scheduleConfigurationRefresh(this.client, false);
+                            }
+                            out.resolve();
                         }
-                        out.resolve();
-                    }
-                    this.setState(LANGUAGE_LSP_STATE.Running);
-                    break;
-                case State.Stopped:
-                    if (this._initializing) {
-                        this.log(`${this.languageClientName} init failed`, vscode.LogLevel.Error);
-                        out.reject('R language client stopped before initialization');
-                    }
-                    this.setState(LANGUAGE_LSP_STATE.Stopped);
-                    break;
-            }
+                        this.setState(LANGUAGE_LSP_STATE.Running);
+                        break;
+                    case State.Stopped:
+                        if (this._initializing) {
+                            this.log(`${this.languageClientName} init failed`, vscode.LogLevel.Error);
+                            out.reject('R language client stopped before initialization');
+                        }
+                        this.setState(LANGUAGE_LSP_STATE.Stopped);
+                        break;
+                }
 
-            this.log(
-                `${this.languageClientName} state changed ${oldState} => ${this._state}`,
-                vscode.LogLevel.Debug,
-            );
-        }));
+                this.log(
+                    `${this.languageClientName} state changed ${oldState} => ${this._state}`,
+                    vscode.LogLevel.Debug,
+                );
+            }),
+        );
 
         this.client.start();
         await out.promise;
@@ -634,7 +615,7 @@ export class RLanguageLsp implements ILanguageLsp {
      * Dispose of the client instance.
      */
     async dispose() {
-        this.activationDisposables.forEach(disposable => disposable.dispose());
+        this.activationDisposables.forEach((disposable) => disposable.dispose());
         await this.deactivate();
         this.consoleLspBridge.dispose();
     }

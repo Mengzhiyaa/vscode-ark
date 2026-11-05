@@ -27,12 +27,12 @@ const SHOULD_TAB_COMPLETE_CONTEXT_KEY = 'supervisor.shouldTabComplete';
  */
 export function registerTabCompletion(): vscode.Disposable {
     // Update context on cursor movement / selection change
-    const onSelectionChange = vscode.window.onDidChangeTextEditorSelection(e => {
+    const onSelectionChange = vscode.window.onDidChangeTextEditorSelection((e) => {
         updateTabCompletionContext(e.textEditor);
     });
 
     // Update context when the active editor changes
-    const onEditorChange = vscode.window.onDidChangeActiveTextEditor(editor => {
+    const onEditorChange = vscode.window.onDidChangeActiveTextEditor((editor) => {
         updateTabCompletionContext(editor);
     });
 
@@ -51,9 +51,8 @@ export function registerTabCompletion(): vscode.Disposable {
  * whether Tab should trigger LSP suggest or fall through to native behavior.
  */
 function updateTabCompletionContext(editor: vscode.TextEditor | undefined): void {
-    const shouldComplete = editor !== undefined
-        && editor.document.languageId === 'r'
-        && shouldTriggerSuggestOnTab(editor);
+    const shouldComplete =
+        editor !== undefined && editor.document.languageId === 'r' && shouldTriggerSuggestOnTab(editor);
 
     vscode.commands.executeCommand('setContext', SHOULD_TAB_COMPLETE_CONTEXT_KEY, shouldComplete);
 }

@@ -79,13 +79,13 @@ export class RSessionManager implements vscode.Disposable {
                     this._unsupportedReticulateNotifiedSessionIds.add(rSession.sessionId);
                     this._logChannel.warn(
                         `[RSessionManager] Closing unsupported reticulate client ` +
-                        `'${client.getClientId()}' for session ${rSession.sessionId}`
+                            `'${client.getClientId()}' for session ${rSession.sessionId}`,
                     );
                     void vscode.window.showWarningMessage('Reticulate is not supported in Ark.');
                 } else {
                     this._logChannel.debug(
                         `[RSessionManager] Closing unsupported reticulate client ` +
-                        `'${client.getClientId()}' for session ${rSession.sessionId}`
+                            `'${client.getClientId()}' for session ${rSession.sessionId}`,
                     );
                 }
 
@@ -201,9 +201,7 @@ export class RSessionManager implements vscode.Disposable {
         }
 
         const lastForegroundSessionId = this.getLastForegroundSessionId();
-        const lastForegroundSession = lastForegroundSessionId
-            ? this._sessions.get(lastForegroundSessionId)
-            : undefined;
+        const lastForegroundSession = lastForegroundSessionId ? this._sessions.get(lastForegroundSessionId) : undefined;
         // Preserve this language's last foreground Console when another language
         // is foreground, as Positron does. An uninitialized restored session can
         // claim its services later through the Ready event.
@@ -224,9 +222,11 @@ export class RSessionManager implements vscode.Disposable {
         const fallbackConsoleSession = this.getActiveRSessions()
             .sort((left, right) => right.created - left.created)
             .find((session) => {
-                return session.metadata.sessionMode === SESSION_MODE_CONSOLE &&
+                return (
+                    session.metadata.sessionMode === SESSION_MODE_CONSOLE &&
                     session.state !== RUNTIME_STATE_UNINITIALIZED &&
-                    session.state !== RUNTIME_STATE_EXITED;
+                    session.state !== RUNTIME_STATE_EXITED
+                );
             });
         if (!fallbackConsoleSession) {
             return;
@@ -248,8 +248,10 @@ export class RSessionManager implements vscode.Disposable {
         await Promise.all(
             this.getActiveRSessions()
                 .filter((candidate) => {
-                    return candidate.metadata.sessionId !== session.metadata.sessionId &&
-                        candidate.metadata.sessionMode === SESSION_MODE_CONSOLE;
+                    return (
+                        candidate.metadata.sessionId !== session.metadata.sessionId &&
+                        candidate.metadata.sessionMode === SESSION_MODE_CONSOLE
+                    );
                 })
                 .map((candidate) => this.deactivateSession(candidate, reason)),
         );
@@ -285,9 +287,11 @@ export class RSessionManager implements vscode.Disposable {
 
         const sessions = this.getActiveRSessions().sort((left, right) => right.created - left.created);
         const consoleSessions = sessions.filter((session) => {
-            return session.metadata.sessionMode === SESSION_MODE_CONSOLE &&
+            return (
+                session.metadata.sessionMode === SESSION_MODE_CONSOLE &&
                 session.state !== RUNTIME_STATE_UNINITIALIZED &&
-                session.state !== RUNTIME_STATE_EXITED;
+                session.state !== RUNTIME_STATE_EXITED
+            );
         });
 
         return consoleSessions[0];
@@ -302,9 +306,11 @@ export class RSessionManager implements vscode.Disposable {
     }
 
     private canProactivelyActivate(session: RSession): boolean {
-        return session.state === RUNTIME_STATE_READY ||
+        return (
+            session.state === RUNTIME_STATE_READY ||
             session.state === RUNTIME_STATE_IDLE ||
-            session.state === RUNTIME_STATE_BUSY;
+            session.state === RUNTIME_STATE_BUSY
+        );
     }
 
     private isRSession(session: ILanguageRuntimeSession): boolean {

@@ -41,12 +41,16 @@ export class RSession implements vscode.Disposable {
         this.onDidEndSession = _session.onDidEndSession;
         this.onDidChangeWorkingDirectory = _session.onDidChangeWorkingDirectory;
 
-        this.register(this._positronConsoleService.onDidChangeConsoleWidth((newWidth) => {
-            void this.onConsoleWidthChange(newWidth);
-        }));
-        this.register(this.onDidChangeRuntimeState(async (state) => {
-            await this.onStateChange(state);
-        }));
+        this.register(
+            this._positronConsoleService.onDidChangeConsoleWidth((newWidth) => {
+                void this.onConsoleWidthChange(newWidth);
+            }),
+        );
+        this.register(
+            this.onDidChangeRuntimeState(async (state) => {
+                await this.onStateChange(state);
+            }),
+        );
     }
 
     get sessionId(): string {
@@ -81,16 +85,16 @@ export class RSession implements vscode.Disposable {
     async activateServices(reason: string): Promise<void> {
         this.log(
             `Queueing services activation. Reason: ${reason}. ` +
-            `Queue size: ${this._servicesQueue.size}, ` +
-            `pending: ${this._servicesQueue.pending}`,
+                `Queue size: ${this._servicesQueue.size}, ` +
+                `pending: ${this._servicesQueue.pending}`,
             vscode.LogLevel.Debug,
         );
 
         return this._servicesQueue.add(async () => {
             this.log(
                 `Services activation started. Reason: ${reason}. ` +
-                `Queue size: ${this._servicesQueue.size}, ` +
-                `pending: ${this._servicesQueue.pending}`,
+                    `Queue size: ${this._servicesQueue.size}, ` +
+                    `pending: ${this._servicesQueue.pending}`,
                 vscode.LogLevel.Debug,
             );
 
@@ -116,17 +120,11 @@ export class RSession implements vscode.Disposable {
                 const connected = await this._session.connectDap();
                 if (!connected) {
                     this._dapAutoAttachDisabled = true;
-                    this.log(
-                        `DAP auto-attach disabled for session ${this.sessionId}`,
-                        vscode.LogLevel.Debug,
-                    );
+                    this.log(`DAP auto-attach disabled for session ${this.sessionId}`, vscode.LogLevel.Debug);
                 }
             };
 
-            await Promise.all([
-                this._session.activateLsp(),
-                connectDap(),
-            ]);
+            await Promise.all([this._session.activateLsp(), connectDap()]);
 
             this.log(`Services activation completed. Reason: ${reason}`, vscode.LogLevel.Debug);
         });
@@ -135,23 +133,20 @@ export class RSession implements vscode.Disposable {
     async deactivateServices(reason: string): Promise<void> {
         this.log(
             `Queueing services deactivation. Reason: ${reason}. ` +
-            `Queue size: ${this._servicesQueue.size}, ` +
-            `pending: ${this._servicesQueue.pending}`,
+                `Queue size: ${this._servicesQueue.size}, ` +
+                `pending: ${this._servicesQueue.pending}`,
             vscode.LogLevel.Debug,
         );
 
         return this._servicesQueue.add(async () => {
             this.log(
                 `Services deactivation started. Reason: ${reason}. ` +
-                `Queue size: ${this._servicesQueue.size}, ` +
-                `pending: ${this._servicesQueue.pending}`,
+                    `Queue size: ${this._servicesQueue.size}, ` +
+                    `pending: ${this._servicesQueue.pending}`,
                 vscode.LogLevel.Debug,
             );
 
-            await Promise.all([
-                this._session.deactivateLsp(),
-                this._session.disconnectDap(),
-            ]);
+            await Promise.all([this._session.deactivateLsp(), this._session.disconnectDap()]);
 
             this.log(`Services deactivation completed. Reason: ${reason}`, vscode.LogLevel.Debug);
         });
@@ -173,11 +168,7 @@ export class RSession implements vscode.Disposable {
             return;
         }
 
-        await this._session.startDap(
-            ARK_DAP_TARGET_NAME,
-            ARK_DEBUG_TYPE,
-            ARK_DEBUG_NAME,
-        );
+        await this._session.startDap(ARK_DAP_TARGET_NAME, ARK_DEBUG_TYPE, ARK_DEBUG_NAME);
         this._dapStarted = true;
         this._dapAutoAttachDisabled = false;
     }
@@ -227,9 +218,9 @@ export class RSession implements vscode.Disposable {
     }
 
     private canActivateServices(): boolean {
-        return this.state === RUNTIME_STATE_READY ||
-            this.state === RUNTIME_STATE_IDLE ||
-            this.state === RUNTIME_STATE_BUSY;
+        return (
+            this.state === RUNTIME_STATE_READY || this.state === RUNTIME_STATE_IDLE || this.state === RUNTIME_STATE_BUSY
+        );
     }
 
     private async ensureReadySessionPrepared(reason: string): Promise<void> {
@@ -242,14 +233,13 @@ export class RSession implements vscode.Disposable {
         }
 
         this.log(`Preparing ready session services. Reason: ${reason}`, vscode.LogLevel.Debug);
-        this._preparingReadySessionPromise = Promise.all([
-            this.startDap(),
-            this.setConsoleWidth(),
-        ]).then(() => {
-            this._readySessionPrepared = true;
-        }).finally(() => {
-            this._preparingReadySessionPromise = undefined;
-        });
+        this._preparingReadySessionPromise = Promise.all([this.startDap(), this.setConsoleWidth()])
+            .then(() => {
+                this._readySessionPrepared = true;
+            })
+            .finally(() => {
+                this._preparingReadySessionPromise = undefined;
+            });
 
         return this._preparingReadySessionPromise;
     }

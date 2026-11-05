@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "tabWidth": 4,
+  "singleQuote": true,
+  "semi": true,
+  "printWidth": 120,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    ".deps/**",
+    "artifacts/**",
+    "src/generated/**",
+    "src/types/supervisor-api.d.ts",
+    "syntaxes/*.gen.json"
+  ],
+  "overrides": [
+    {
+      "files": ["**/*.json", "**/*.jsonc", "**/*.json5", "**/*.yml", "**/*.yaml", "**/*.md"],
+      "options": {
+        "tabWidth": 2
+      }
+    }
+  ]
+}

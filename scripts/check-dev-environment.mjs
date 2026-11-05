@@ -41,12 +41,10 @@ function checkBinary(label, binaryPath, recoveryCommand) {
     });
 
     if (result.error || result.status !== 0) {
-        const reason = result.error?.message
-            ?? result.stderr?.trim()
-            ?? `process exited with code ${result.status}`;
+        const reason = result.error?.message ?? result.stderr?.trim() ?? `process exited with code ${result.status}`;
         failures.push(
-            `${label} binary cannot run on ${process.platform}-${process.arch}: `
-            + `${binaryPath}. ${reason}. ${recoveryCommand}`,
+            `${label} binary cannot run on ${process.platform}-${process.arch}: ` +
+                `${binaryPath}. ${reason}. ${recoveryCommand}`,
         );
         return;
     }
@@ -58,22 +56,10 @@ requirePath(
     path.join(supervisorRoot, 'package.json'),
     'Set SUPERVISOR_DEV_EXTENSION_PATH to a local vscode-supervisor checkout.',
 );
-requirePath(
-    path.join(repoRoot, 'node_modules'),
-    `Run \`npm install\` in ${repoRoot}.`,
-);
-requirePath(
-    path.join(repoRoot, 'webview', 'node_modules'),
-    `Run \`npm install\` in ${repoRoot}.`,
-);
-requirePath(
-    path.join(supervisorRoot, 'node_modules'),
-    `Run \`npm install\` in ${supervisorRoot}.`,
-);
-requirePath(
-    path.join(supervisorRoot, 'webview', 'node_modules'),
-    `Run \`npm install\` in ${supervisorRoot}.`,
-);
+requirePath(path.join(repoRoot, 'node_modules'), `Run \`npm install\` in ${repoRoot}.`);
+requirePath(path.join(repoRoot, 'webview', 'node_modules'), `Run \`npm install\` in ${repoRoot}.`);
+requirePath(path.join(supervisorRoot, 'node_modules'), `Run \`npm install\` in ${supervisorRoot}.`);
+requirePath(path.join(supervisorRoot, 'webview', 'node_modules'), `Run \`npm install\` in ${supervisorRoot}.`);
 
 checkBinary(
     'Ark',
@@ -92,14 +78,17 @@ checkBinary(
 );
 
 if (failures.length > 0) {
-    throw new Error([
-        'The Ark extension development environment is not ready:',
-        ...failures.map(failure => `- ${failure}`),
-    ].join('\n'));
+    throw new Error(
+        ['The Ark extension development environment is not ready:', ...failures.map((failure) => `- ${failure}`)].join(
+            '\n',
+        ),
+    );
 }
 
-console.log([
-    `Ark development environment is ready for ${process.platform}-${process.arch}.`,
-    `Supervisor: ${supervisorRoot}`,
-    ...versions,
-].join('\n'));
+console.log(
+    [
+        `Ark development environment is ready for ${process.platform}-${process.arch}.`,
+        `Supervisor: ${supervisorRoot}`,
+        ...versions,
+    ].join('\n'),
+);

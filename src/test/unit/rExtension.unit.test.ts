@@ -24,15 +24,19 @@ function makeContext(): vscode.ExtensionContext {
 
 suite('[Unit] Split R extension entry', () => {
     const originalGetExtension = vscode.extensions.getExtension.bind(vscode.extensions);
-    const originalRegisterDebugAdapterDescriptorFactory =
-        vscode.debug.registerDebugAdapterDescriptorFactory.bind(vscode.debug);
+    const originalRegisterDebugAdapterDescriptorFactory = vscode.debug.registerDebugAdapterDescriptorFactory.bind(
+        vscode.debug,
+    );
     const activeContexts: vscode.ExtensionContext[] = [];
 
     teardown(() => {
-        (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension = originalGetExtension;
-        (vscode.debug as {
-            registerDebugAdapterDescriptorFactory: typeof vscode.debug.registerDebugAdapterDescriptorFactory
-        }).registerDebugAdapterDescriptorFactory = originalRegisterDebugAdapterDescriptorFactory;
+        (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension =
+            originalGetExtension;
+        (
+            vscode.debug as {
+                registerDebugAdapterDescriptorFactory: typeof vscode.debug.registerDebugAdapterDescriptorFactory;
+            }
+        ).registerDebugAdapterDescriptorFactory = originalRegisterDebugAdapterDescriptorFactory;
         for (const context of activeContexts.splice(0)) {
             for (const disposable of context.subscriptions) {
                 disposable.dispose();
@@ -41,11 +45,12 @@ suite('[Unit] Split R extension entry', () => {
     });
 
     test('throws when the supervisor dependency is unavailable', async () => {
-        (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension = (() => undefined) as typeof vscode.extensions.getExtension;
+        (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension = (() =>
+            undefined) as typeof vscode.extensions.getExtension;
 
         await assert.rejects(
             () => rExtension.activate(makeContext()),
-            /Required extension 'mengzhiya\.vscode-supervisor' is not installed/
+            /Required extension 'mengzhiya\.vscode-supervisor' is not installed/,
         );
     });
 
@@ -53,9 +58,8 @@ suite('[Unit] Split R extension entry', () => {
         const supervisorExtension = { activate: async () => ({}) };
         (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension = ((id: string) =>
             id === 'mengzhiya.vscode-supervisor'
-                ? supervisorExtension as unknown as vscode.Extension<unknown>
-                : undefined
-        ) as typeof vscode.extensions.getExtension;
+                ? (supervisorExtension as unknown as vscode.Extension<unknown>)
+                : undefined) as typeof vscode.extensions.getExtension;
 
         await assert.rejects(
             () => rExtension.activate(makeContext()),
@@ -65,7 +69,7 @@ suite('[Unit] Split R extension entry', () => {
 
     test('commits independent R capabilities through the language registry', async () => {
         const calls: Array<{ method: string; value?: unknown }> = [];
-        const handle = new vscode.Disposable(() => { });
+        const handle = new vscode.Disposable(() => {});
         const builder = {
             setLogChannel(value: unknown) {
                 calls.push({ method: 'setLogChannel', value });
@@ -116,15 +120,16 @@ suite('[Unit] Split R extension entry', () => {
         } as unknown as ISupervisorFrameworkApi;
         const supervisorExtension = { activate: async () => api };
 
-        (vscode.debug as {
-            registerDebugAdapterDescriptorFactory: typeof vscode.debug.registerDebugAdapterDescriptorFactory
-        }).registerDebugAdapterDescriptorFactory = (() => new vscode.Disposable(() => { })) as
-            typeof vscode.debug.registerDebugAdapterDescriptorFactory;
+        (
+            vscode.debug as {
+                registerDebugAdapterDescriptorFactory: typeof vscode.debug.registerDebugAdapterDescriptorFactory;
+            }
+        ).registerDebugAdapterDescriptorFactory = (() =>
+            new vscode.Disposable(() => {})) as typeof vscode.debug.registerDebugAdapterDescriptorFactory;
         (vscode.extensions as { getExtension: typeof vscode.extensions.getExtension }).getExtension = ((id: string) =>
             id === 'mengzhiya.vscode-supervisor'
-                ? supervisorExtension as unknown as vscode.Extension<unknown>
-                : undefined
-        ) as typeof vscode.extensions.getExtension;
+                ? (supervisorExtension as unknown as vscode.Extension<unknown>)
+                : undefined) as typeof vscode.extensions.getExtension;
 
         const context = makeContext();
         activeContexts.push(context);
@@ -151,15 +156,19 @@ suite('[Unit] Split R extension entry', () => {
             'r',
         );
         assert.strictEqual(
-            typeof (calls.find((call) => call.method === 'setBinaryProvider')?.value as {
-                getBinaryDefinitions?: unknown;
-            }).getBinaryDefinitions,
+            typeof (
+                calls.find((call) => call.method === 'setBinaryProvider')?.value as {
+                    getBinaryDefinitions?: unknown;
+                }
+            ).getBinaryDefinitions,
             'function',
         );
         assert.strictEqual(
-            typeof (calls.find((call) => call.method === 'setSessionManager')?.value as {
-                managesRuntime?: unknown;
-            }).managesRuntime,
+            typeof (
+                calls.find((call) => call.method === 'setSessionManager')?.value as {
+                    managesRuntime?: unknown;
+                }
+            ).managesRuntime,
             'function',
         );
         assert.deepStrictEqual(

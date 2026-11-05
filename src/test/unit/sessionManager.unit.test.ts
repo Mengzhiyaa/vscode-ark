@@ -219,22 +219,14 @@ suite('[Unit] R session manager restore activation', () => {
             watchUiClient: () => new vscode.Disposable(() => undefined),
         } as unknown as IRuntimeSessionService;
 
-        const manager = new RSessionManager(
-            context,
-            runtimeSessionService,
-            makeConsoleService(),
-            makeNoopLogChannel(),
-        );
+        const manager = new RSessionManager(context, runtimeSessionService, makeConsoleService(), makeNoopLogChannel());
 
         await waitFor(() => counters.activateLsp === 1);
 
         assert.strictEqual(counters.startDap, 1);
         assert.strictEqual(counters.connectDap, 1);
         assert.strictEqual(counters.setConsoleWidth, 1);
-        assert.strictEqual(
-            context.workspaceState.get<string>('ark.r.lastForegroundSessionId'),
-            session.sessionId,
-        );
+        assert.strictEqual(context.workspaceState.get<string>('ark.r.lastForegroundSessionId'), session.sessionId);
 
         manager.dispose();
     });
@@ -265,12 +257,7 @@ suite('[Unit] R session manager restore activation', () => {
             watchUiClient: () => new vscode.Disposable(() => undefined),
         } as unknown as IRuntimeSessionService;
 
-        const manager = new RSessionManager(
-            context,
-            runtimeSessionService,
-            makeConsoleService(),
-            makeNoopLogChannel(),
-        );
+        const manager = new RSessionManager(context, runtimeSessionService, makeConsoleService(), makeNoopLogChannel());
 
         await waitFor(() => newestCounters.activateLsp === 1);
 

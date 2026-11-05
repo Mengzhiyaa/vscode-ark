@@ -1,6 +1,6 @@
 /**
  * ARK Kernel Path Resolution
- * 
+ *
  * Simplified version of positron-r's kernel.ts for finding the ARK binary.
  */
 
@@ -52,10 +52,7 @@ export function getArkEnvironmentVariables(rHomePath: string): Record<string, st
  * @param options Additional hints for kernel resolution
  * @returns A path to the Ark kernel, or undefined if not found.
  */
-export function getArkKernelPath(
-    context: vscode.ExtensionContext,
-    options?: KernelLookupOptions
-): string | undefined {
+export function getArkKernelPath(context: vscode.ExtensionContext, options?: KernelLookupOptions): string | undefined {
     // First, check to see whether there is an override for the kernel path.
     const arkConfig = vscode.workspace.getConfiguration('ark');
     const kernelPath = arkConfig.get<string>('kernel.path');
@@ -64,15 +61,23 @@ export function getArkKernelPath(
     }
 
     const kernelName = os.platform() === 'win32' ? 'ark.exe' : 'ark';
-    const preferredWindowsArch = os.platform() === 'win32'
-        ? normalizeWindowsArch(options?.rArch) ??
-            sniffWindowsBinaryArchitecture(options?.rBinaryPath) ??
-            deriveWindowsArch([options?.rBinaryPath, options?.rHomePath]) ??
-            normalizeWindowsArch(process.arch) ?? 'x64'
-        : undefined;
+    const preferredWindowsArch =
+        os.platform() === 'win32'
+            ? (normalizeWindowsArch(options?.rArch) ??
+              sniffWindowsBinaryArchitecture(options?.rBinaryPath) ??
+              deriveWindowsArch([options?.rBinaryPath, options?.rHomePath]) ??
+              normalizeWindowsArch(process.arch) ??
+              'x64')
+            : undefined;
 
     if (preferredWindowsArch) {
-        const candidate = path.join(context.extensionPath, 'resources', 'ark', `windows-${preferredWindowsArch}`, kernelName);
+        const candidate = path.join(
+            context.extensionPath,
+            'resources',
+            'ark',
+            `windows-${preferredWindowsArch}`,
+            kernelName,
+        );
         if (fs.existsSync(candidate)) {
             return candidate;
         }
@@ -96,15 +101,17 @@ export function getArkKernelPath(
     const devDebugKernel = path.join(extensionParent, 'ark', 'target', 'debug', kernelName);
     const devReleaseKernel = path.join(extensionParent, 'ark', 'target', 'release', kernelName);
 
-    const debugModified = !preferredWindowsArch || sniffWindowsBinaryArchitecture(devDebugKernel) === preferredWindowsArch
-        ? safeStatMtime(devDebugKernel) : undefined;
-    const releaseModified = !preferredWindowsArch || sniffWindowsBinaryArchitecture(devReleaseKernel) === preferredWindowsArch
-        ? safeStatMtime(devReleaseKernel) : undefined;
+    const debugModified =
+        !preferredWindowsArch || sniffWindowsBinaryArchitecture(devDebugKernel) === preferredWindowsArch
+            ? safeStatMtime(devDebugKernel)
+            : undefined;
+    const releaseModified =
+        !preferredWindowsArch || sniffWindowsBinaryArchitecture(devReleaseKernel) === preferredWindowsArch
+            ? safeStatMtime(devReleaseKernel)
+            : undefined;
 
     if (debugModified) {
-        devKernel = (releaseModified && releaseModified > debugModified)
-            ? devReleaseKernel
-            : devDebugKernel;
+        devKernel = releaseModified && releaseModified > debugModified ? devReleaseKernel : devDebugKernel;
     } else if (releaseModified) {
         devKernel = devReleaseKernel;
     }
@@ -155,18 +162,26 @@ function sniffWindowsBinaryArchitecture(binaryPath?: string): WindowsKernelArch 
         const fd = fs.openSync(binaryPath, 'r');
         try {
             const header = Buffer.alloc(64);
-            if (fs.readSync(fd, header, 0, header.length, 0) !== header.length || header.toString('ascii', 0, 2) !== 'MZ') {
+            if (
+                fs.readSync(fd, header, 0, header.length, 0) !== header.length ||
+                header.toString('ascii', 0, 2) !== 'MZ'
+            ) {
                 return undefined;
             }
             const peHeader = Buffer.alloc(6);
-            if (fs.readSync(fd, peHeader, 0, peHeader.length, header.readUInt32LE(0x3c)) !== peHeader.length ||
-                peHeader.readUInt32LE(0) !== 0x00004550) {
+            if (
+                fs.readSync(fd, peHeader, 0, peHeader.length, header.readUInt32LE(0x3c)) !== peHeader.length ||
+                peHeader.readUInt32LE(0) !== 0x00004550
+            ) {
                 return undefined;
             }
             switch (peHeader.readUInt16LE(4)) {
-                case 0xaa64: return 'arm64';
-                case 0x8664: return 'x64';
-                default: return undefined;
+                case 0xaa64:
+                    return 'arm64';
+                case 0x8664:
+                    return 'x64';
+                default:
+                    return undefined;
             }
         } finally {
             fs.closeSync(fd);

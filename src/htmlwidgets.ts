@@ -47,9 +47,9 @@ export interface RHtmlWidget {
 
 export function getResourceRoots(widget: RHtmlWidget): vscode.Uri[] {
     const roots = widget.dependencies
-        .map(dep => dep.src?.file)
+        .map((dep) => dep.src?.file)
         .filter((file): file is string => !!file)
-        .map(file => vscode.Uri.file(file));
+        .map((file) => vscode.Uri.file(file));
 
-    return Array.from(new Map(roots.map(uri => [uri.toString(), uri])).values());
+    return Array.from(new Map(roots.map((uri) => [uri.toString(), uri])).values());
 }

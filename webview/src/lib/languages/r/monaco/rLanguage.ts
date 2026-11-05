@@ -6,8 +6,8 @@
  * hosted by vscode-supervisor using grammar metadata registered
  * by the language extension.
  */
-import { getInjectedMonaco } from "../../../monaco/monacoContext";
-import rLanguageConfiguration from "../../../../../../language-configuration.json";
+import { getInjectedMonaco } from '../../../monaco/monacoContext';
+import rLanguageConfiguration from '../../../../../../language-configuration.json';
 
 // Track if language has been registered
 let isRegistered = false;
@@ -28,18 +28,18 @@ export function registerRLanguage(): void {
         id: 'r',
         extensions: ['.R', '.r', '.Rmd'],
         aliases: ['R', 'r'],
-        mimetypes: ['text/r', 'text/x-r']
+        mimetypes: ['text/r', 'text/x-r'],
     });
 
     // Set language configuration
     monaco.languages.setLanguageConfiguration('r', {
         comments: {
-            lineComment: '#'
+            lineComment: '#',
         },
         brackets: [
             ['{', '}'],
             ['[', ']'],
-            ['(', ')']
+            ['(', ')'],
         ],
         autoClosingPairs: [
             { open: '{', close: '}' },
@@ -48,7 +48,7 @@ export function registerRLanguage(): void {
             { open: '`', close: '`' },
             { open: '"', close: '"', notIn: ['string'] },
             { open: "'", close: "'", notIn: ['string', 'comment'] },
-            { open: '%', close: '%', notIn: ['string', 'comment'] }
+            { open: '%', close: '%', notIn: ['string', 'comment'] },
         ],
         surroundingPairs: [
             { open: '{', close: '}' },
@@ -56,11 +56,11 @@ export function registerRLanguage(): void {
             { open: '(', close: ')' },
             { open: '`', close: '`' },
             { open: '"', close: '"' },
-            { open: "'", close: "'" }
+            { open: "'", close: "'" },
         ],
         // Share the Host's identifier boundaries: dots belong to R names,
         // while `$`, `@`, and `:` separate the receiver from its completion.
-        wordPattern: new RegExp(rLanguageConfiguration.wordPattern, 'g')
+        wordPattern: new RegExp(rLanguageConfiguration.wordPattern, 'g'),
     });
 
     isRegistered = true;

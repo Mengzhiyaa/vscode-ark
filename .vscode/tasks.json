@@ -30,10 +30,7 @@
     },
     {
       "label": "prepare split extension assets",
-      "dependsOn": [
-        "build ark webview assets",
-        "build supervisor webview assets"
-      ],
+      "dependsOn": ["build ark webview assets", "build supervisor webview assets"],
       "dependsOrder": "parallel",
       "problemMatcher": []
     },
@@ -77,20 +74,13 @@
     },
     {
       "label": "watch split extensions",
-      "dependsOn": [
-        "watch ark extension",
-        "watch supervisor extension"
-      ],
+      "dependsOn": ["watch ark extension", "watch supervisor extension"],
       "dependsOrder": "parallel",
       "problemMatcher": []
     },
     {
       "label": "prepare ark extension development",
-      "dependsOn": [
-        "check ark development environment",
-        "prepare split extension assets",
-        "watch split extensions"
-      ],
+      "dependsOn": ["check ark development environment", "prepare split extension assets", "watch split extensions"],
       "dependsOrder": "sequence",
       "problemMatcher": [],
       "group": {
@@ -109,10 +99,7 @@
     },
     {
       "label": "prepare ark extension tests",
-      "dependsOn": [
-        "compile ark extension tests",
-        "prepare ark extension development"
-      ],
+      "dependsOn": ["compile ark extension tests", "prepare ark extension development"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     }

@@ -12,13 +12,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const args = process.argv.slice(2);
 const packageJsonPath = path.join(repoRoot, 'package.json');
 const ARK_RELEASES_API = 'https://api.github.com/repos/posit-dev/positron-ark/releases?per_page=100';
-const ARK_CHECKSUM_PLATFORMS = [
-    'darwin-universal',
-    'linux-arm64',
-    'linux-x64',
-    'windows-arm64',
-    'windows-x64',
-];
+const ARK_CHECKSUM_PLATFORMS = ['darwin-universal', 'linux-arm64', 'linux-x64', 'windows-arm64', 'windows-x64'];
 
 function parseArgs() {
     let latestArk = false;
@@ -118,9 +112,7 @@ function verifyChecksum(filePath, expectedDigest) {
 
     const actual = crypto.createHash(algorithm).update(fs.readFileSync(filePath)).digest('hex');
     if (actual !== expected.toLowerCase()) {
-        throw new Error(
-            `Checksum mismatch for ${path.basename(filePath)}: expected ${expected}, got ${actual}`,
-        );
+        throw new Error(`Checksum mismatch for ${path.basename(filePath)}: expected ${expected}, got ${actual}`);
     }
 
     console.log(`Verified ${algorithm} checksum for ${path.basename(filePath)}`);
@@ -130,19 +122,19 @@ function verifyChecksum(filePath, expectedDigest) {
 const BINARY_CONFIGS = {
     ark: {
         repo: 'posit-dev/positron-ark',
-        binaryName: (platform) => platform.startsWith('windows') ? 'ark.exe' : 'ark',
+        binaryName: (platform) => (platform.startsWith('windows') ? 'ark.exe' : 'ark'),
         archivePattern: (version, platform) => {
             const assetVersion = version.replace(/^ark-/, '');
             return `ark-${assetVersion}-${platform}.zip`;
         },
         archiveType: 'zip',
         installDir: 'resources/ark',
-        platformOverride: (platform) => platform.startsWith('darwin') ? 'darwin-universal' : platform,
+        platformOverride: (platform) => (platform.startsWith('darwin') ? 'darwin-universal' : platform),
     },
     ret: {
         repo: 'Mengzhiyaa/r-environment-tools',
-        binaryName: (platform) => platform.startsWith('windows') ? 'ret.exe' : 'ret',
-        staleBinaryNames: (platform) => platform.startsWith('windows') ? ['ret'] : ['ret.exe'],
+        binaryName: (platform) => (platform.startsWith('windows') ? 'ret.exe' : 'ret'),
+        staleBinaryNames: (platform) => (platform.startsWith('windows') ? ['ret'] : ['ret.exe']),
         archivePattern: (version, platform) => `ret-${version}-${platform}.tar.gz`,
         archiveType: 'tar.gz',
         installDir: 'resources/ret',
@@ -152,38 +144,48 @@ const BINARY_CONFIGS = {
 
 function requestJson(url) {
     return new Promise((resolve, reject) => {
-        https.get(url, {
-            headers: {
-                Accept: 'application/vnd.github+json',
-                'User-Agent': 'vscode-ark-binary-installer',
-                'X-GitHub-Api-Version': '2022-11-28',
-            },
-        }, (response) => {
-            let body = '';
-            response.setEncoding('utf8');
-            response.on('data', (chunk) => {
-                body += chunk;
-            });
-            response.on('end', () => {
-                if (response.statusCode !== 200) {
-                    reject(new Error(
-                        `GitHub releases request failed: HTTP ${response.statusCode}: ${body.slice(0, 200)}`,
-                    ));
-                    return;
-                }
-
-                try {
-                    resolve({
-                        body: JSON.parse(body),
-                        link: response.headers.link,
+        https
+            .get(
+                url,
+                {
+                    headers: {
+                        Accept: 'application/vnd.github+json',
+                        'User-Agent': 'vscode-ark-binary-installer',
+                        'X-GitHub-Api-Version': '2022-11-28',
+                    },
+                },
+                (response) => {
+                    let body = '';
+                    response.setEncoding('utf8');
+                    response.on('data', (chunk) => {
+                        body += chunk;
                     });
-                } catch (error) {
-                    reject(new Error(
-                        `Invalid response from GitHub releases API: ${error instanceof Error ? error.message : String(error)}`,
-                    ));
-                }
-            });
-        }).on('error', reject);
+                    response.on('end', () => {
+                        if (response.statusCode !== 200) {
+                            reject(
+                                new Error(
+                                    `GitHub releases request failed: HTTP ${response.statusCode}: ${body.slice(0, 200)}`,
+                                ),
+                            );
+                            return;
+                        }
+
+                        try {
+                            resolve({
+                                body: JSON.parse(body),
+                                link: response.headers.link,
+                            });
+                        } catch (error) {
+                            reject(
+                                new Error(
+                                    `Invalid response from GitHub releases API: ${error instanceof Error ? error.message : String(error)}`,
+                                ),
+                            );
+                        }
+                    });
+                },
+            )
+            .on('error', reject);
     });
 }
 
@@ -203,9 +205,7 @@ function nextPageUrl(linkHeader) {
 }
 
 function arkReleaseChecksums(release) {
-    const assets = new Map(
-        release.assets.map((asset) => [asset.name, asset]),
-    );
+    const assets = new Map(release.assets.map((asset) => [asset.name, asset]));
     const checksums = {};
 
     for (const platform of ARK_CHECKSUM_PLATFORMS) {
@@ -221,9 +221,7 @@ function arkReleaseChecksums(release) {
 }
 
 function parseArkReleaseVersion(tagName) {
-    const match = tagName.match(
-        /^ark-(\d+)\.(\d+)\.(\d+)-(\d+)(?:-[0-9a-f]+)?$/i,
-    );
+    const match = tagName.match(/^ark-(\d+)\.(\d+)\.(\d+)-(\d+)(?:-[0-9a-f]+)?$/i);
     if (!match) {
         return undefined;
     }
@@ -254,11 +252,12 @@ async function resolveLatestArkRelease() {
     }
 
     const candidates = releases
-        .filter((release) =>
-            !release.draft &&
-            typeof release.tag_name === 'string' &&
-            typeof release.published_at === 'string' &&
-            Array.isArray(release.assets)
+        .filter(
+            (release) =>
+                !release.draft &&
+                typeof release.tag_name === 'string' &&
+                typeof release.published_at === 'string' &&
+                Array.isArray(release.assets),
         )
         .map((release) => ({
             release,
@@ -276,9 +275,7 @@ async function resolveLatestArkRelease() {
     }
 
     const latest = candidates[0];
-    console.log(
-        `Latest Ark release is ${latest.release.tag_name} (published ${latest.release.published_at})`,
-    );
+    console.log(`Latest Ark release is ${latest.release.tag_name} (published ${latest.release.published_at})`);
     return {
         version: latest.release.tag_name,
         checksums: latest.checksums,
@@ -296,25 +293,32 @@ function download(url, destination) {
             }
 
             const protocol = currentUrl.startsWith('https') ? https : http;
-            protocol.get(currentUrl, (response) => {
-                if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-                    response.resume();
-                    request(response.headers.location, redirectCount + 1);
-                    return;
-                }
+            protocol
+                .get(currentUrl, (response) => {
+                    if (
+                        response.statusCode &&
+                        response.statusCode >= 300 &&
+                        response.statusCode < 400 &&
+                        response.headers.location
+                    ) {
+                        response.resume();
+                        request(response.headers.location, redirectCount + 1);
+                        return;
+                    }
 
-                if (response.statusCode !== 200) {
-                    response.resume();
-                    reject(new Error(`Download failed for ${currentUrl}: HTTP ${response.statusCode}`));
-                    return;
-                }
+                    if (response.statusCode !== 200) {
+                        response.resume();
+                        reject(new Error(`Download failed for ${currentUrl}: HTTP ${response.statusCode}`));
+                        return;
+                    }
 
-                response.pipe(output);
-                output.on('finish', () => {
-                    output.close();
-                    resolve();
-                });
-            }).on('error', reject);
+                    response.pipe(output);
+                    output.on('finish', () => {
+                        output.close();
+                        resolve();
+                    });
+                })
+                .on('error', reject);
         };
 
         request(url, 0);
@@ -388,10 +392,7 @@ async function installBinary(name, config, version, platform, checksums) {
 
         fs.mkdirSync(installDir, { recursive: true });
         const destination = path.join(installDir, executableName);
-        const stagedDestination = path.join(
-            installDir,
-            `.${executableName}.${process.pid}.tmp`,
-        );
+        const stagedDestination = path.join(installDir, `.${executableName}.${process.pid}.tmp`);
 
         try {
             fs.copyFileSync(extractedBinary, stagedDestination);
@@ -425,7 +426,9 @@ async function installWithRetries(name, config, version, platform, checksums, re
             return;
         } catch (error) {
             lastError = error;
-            console.error(`${name} attempt ${attempt}/${retries} failed: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(
+                `${name} attempt ${attempt}/${retries} failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
     }
 
@@ -433,9 +436,7 @@ async function installWithRetries(name, config, version, platform, checksums, re
 }
 
 async function installArk(version, platform, checksums, retries) {
-    const platforms = platform.startsWith('windows-')
-        ? ['windows-x64', 'windows-arm64']
-        : [platform];
+    const platforms = platform.startsWith('windows-') ? ['windows-x64', 'windows-arm64'] : [platform];
     for (const target of platforms) {
         const config = {
             ...BINARY_CONFIGS.ark,
@@ -455,12 +456,7 @@ async function main() {
 
     if (latestArk) {
         const latest = await resolveLatestArkRelease();
-        await installArk(
-            latest.version,
-            platform,
-            { ark: latest.checksums },
-            retries,
-        );
+        await installArk(latest.version, platform, { ark: latest.checksums }, retries);
         updateArkManifest(pkg, latest.version, latest.checksums);
         return;
     }

@@ -4,7 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { LanguageClient, Position, Range, RequestType, VersionedTextDocumentIdentifier } from 'vscode-languageclient/node';
+import {
+    LanguageClient,
+    Position,
+    Range,
+    RequestType,
+    VersionedTextDocumentIdentifier,
+} from 'vscode-languageclient/node';
 
 enum StatementRangeKind {
     Success = 'success',
@@ -43,8 +49,9 @@ type StatementRangeResponse =
     | StatementRangeSyntaxRejectionResponse;
 
 export namespace StatementRangeRequest {
-    export const type: RequestType<StatementRangeParams, StatementRangeResponse | undefined, any> =
-        new RequestType('positron/textDocument/statementRange');
+    export const type: RequestType<StatementRangeParams, StatementRangeResponse | undefined, any> = new RequestType(
+        'positron/textDocument/statementRange',
+    );
 }
 
 export class StatementRangeSyntaxError extends Error {
@@ -70,27 +77,24 @@ export interface StatementRange {
 
 /**
  * A StatementRangeProvider implementation for R.
- * 
+ *
  * This provider detects the range of R statements at a given cursor position,
  * enabling features like "Run Current Statement" and intelligent code execution.
- * 
+ *
  * Note: In standard VS Code, there's no built-in StatementRangeProvider interface,
  * so this implementation provides a method that can be called directly.
  */
 export class RStatementRangeProvider {
-
     /** The language client instance */
     private readonly _client: LanguageClient;
 
-    constructor(
-        readonly client: LanguageClient,
-    ) {
+    constructor(readonly client: LanguageClient) {
         this._client = client;
     }
 
     /**
      * Provides the statement range at the given position in the document.
-     * 
+     *
      * @param document The text document
      * @param position The position within the document
      * @param token Cancellation token
@@ -99,14 +103,14 @@ export class RStatementRangeProvider {
     async provideStatementRange(
         document: vscode.TextDocument,
         position: vscode.Position,
-        token: vscode.CancellationToken
+        token: vscode.CancellationToken,
     ): Promise<StatementRange | undefined> {
         if (!this._client.isRunning()) {
             return undefined;
         }
         const params: StatementRangeParams = {
             textDocument: this._client.code2ProtocolConverter.asVersionedTextDocumentIdentifier(document),
-            position: this._client.code2ProtocolConverter.asPosition(position)
+            position: this._client.code2ProtocolConverter.asPosition(position),
         };
 
         const response = await this._client.sendRequest(StatementRangeRequest.type, params, token);

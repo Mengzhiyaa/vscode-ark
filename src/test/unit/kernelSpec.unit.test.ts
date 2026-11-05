@@ -20,18 +20,42 @@ function makeContext(): vscode.ExtensionContext {
 
 function makeLogChannel(): vscode.LogOutputChannel {
     return {
-        trace() { return; },
-        debug() { return; },
-        info() { return; },
-        warn() { return; },
-        error() { return; },
-        append() { return; },
-        appendLine() { return; },
-        replace() { return; },
-        clear() { return; },
-        show() { return; },
-        hide() { return; },
-        dispose() { return; },
+        trace() {
+            return;
+        },
+        debug() {
+            return;
+        },
+        info() {
+            return;
+        },
+        warn() {
+            return;
+        },
+        error() {
+            return;
+        },
+        append() {
+            return;
+        },
+        appendLine() {
+            return;
+        },
+        replace() {
+            return;
+        },
+        clear() {
+            return;
+        },
+        show() {
+            return;
+        },
+        hide() {
+            return;
+        },
+        dispose() {
+            return;
+        },
         name: 'test',
         logLevel: vscode.LogLevel.Info,
         onDidChangeLogLevel: (() => new vscode.Disposable(() => {})) as vscode.Event<vscode.LogLevel>,
@@ -40,18 +64,19 @@ function makeLogChannel(): vscode.LogOutputChannel {
 
 function stubArkConfiguration(values: Record<string, unknown> = {}): () => void {
     const originalGetConfiguration = vscode.workspace.getConfiguration.bind(vscode.workspace);
-    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
-        ((section?: string) => {
-            if (section !== 'ark') {
-                return originalGetConfiguration(section);
-            }
+    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration = ((
+        section?: string,
+    ) => {
+        if (section !== 'ark') {
+            return originalGetConfiguration(section);
+        }
 
-            return {
-                get: <T>(key: string, defaultValue?: T) => {
-                    return (key in values ? values[key] : defaultValue) as T;
-                },
-            } as vscode.WorkspaceConfiguration;
-        }) as typeof vscode.workspace.getConfiguration;
+        return {
+            get: <T>(key: string, defaultValue?: T) => {
+                return (key in values ? values[key] : defaultValue) as T;
+            },
+        } as vscode.WorkspaceConfiguration;
+    }) as typeof vscode.workspace.getConfiguration;
 
     return () => {
         (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
@@ -79,8 +104,8 @@ suite('[Unit] kernel-spec', () => {
             defaultRepositories: 'auto',
             packageManagerRepository: '',
         });
-        (kernelModule as { getArkKernelPath: typeof kernelModule.getArkKernelPath }).getArkKernelPath =
-            (() => '/tmp/ark') as typeof kernelModule.getArkKernelPath;
+        (kernelModule as { getArkKernelPath: typeof kernelModule.getArkKernelPath }).getArkKernelPath = (() =>
+            '/tmp/ark') as typeof kernelModule.getArkKernelPath;
     });
 
     teardown(() => {
@@ -118,9 +143,17 @@ suite('[Unit] kernel-spec', () => {
         assert.strictEqual(spec.env?.USER_FLAG, '1');
         assert.strictEqual(spec.env?.R_CLI_HYPERLINKS, 'TRUE');
         assert.strictEqual(spec.env?.R_CLI_HYPERLINK_RUN, 'TRUE');
-        assert.ok(spec.env?.R_CLI_HYPERLINK_RUN_URL_FORMAT?.includes('://mengzhiya.vscode-ark/cli?command=x-r-run:{code}'));
-        assert.ok(spec.env?.R_CLI_HYPERLINK_HELP_URL_FORMAT?.includes('://mengzhiya.vscode-ark/cli?command=x-r-help:{topic}'));
-        assert.ok(spec.env?.R_CLI_HYPERLINK_VIGNETTE_URL_FORMAT?.includes('://mengzhiya.vscode-ark/cli?command=x-r-vignette:{vignette}'));
+        assert.ok(
+            spec.env?.R_CLI_HYPERLINK_RUN_URL_FORMAT?.includes('://mengzhiya.vscode-ark/cli?command=x-r-run:{code}'),
+        );
+        assert.ok(
+            spec.env?.R_CLI_HYPERLINK_HELP_URL_FORMAT?.includes('://mengzhiya.vscode-ark/cli?command=x-r-help:{topic}'),
+        );
+        assert.ok(
+            spec.env?.R_CLI_HYPERLINK_VIGNETTE_URL_FORMAT?.includes(
+                '://mengzhiya.vscode-ark/cli?command=x-r-vignette:{vignette}',
+            ),
+        );
     });
 
     test('falls back to conda activation on Unix when RET launch metadata is absent', async () => {
@@ -184,8 +217,8 @@ suite('[Unit] kernel-spec', () => {
             configurable: true,
             value: 'win32',
         });
-        (condaModule as { resolveCondaCommand: typeof condaModule.resolveCondaCommand }).resolveCondaCommand =
-            (() => undefined) as typeof condaModule.resolveCondaCommand;
+        (condaModule as { resolveCondaCommand: typeof condaModule.resolveCondaCommand }).resolveCondaCommand = (() =>
+            undefined) as typeof condaModule.resolveCondaCommand;
 
         const installation = new RInstallation({
             binpath: 'C:/miniconda/envs/r/Lib/R/bin/x64/R.exe',
@@ -254,10 +287,10 @@ suite('[Unit] kernel-spec', () => {
         const spec = await createJupyterKernelSpec(makeContext(), installation, 'console', makeLogChannel());
 
         assert.strictEqual(spec.env?.ARK_PROFILE, '*>50');
-        assert.deepStrictEqual(
-            spec.argv.slice(spec.argv.indexOf('--profile'), spec.argv.indexOf('--profile') + 2),
-            ['--profile', '{profile_file}'],
-        );
+        assert.deepStrictEqual(spec.argv.slice(spec.argv.indexOf('--profile'), spec.argv.indexOf('--profile') + 2), [
+            '--profile',
+            '{profile_file}',
+        ]);
         assert.deepStrictEqual(
             spec.argv.slice(spec.argv.indexOf('--default-ppm-repo'), spec.argv.indexOf('--default-ppm-repo') + 2),
             ['--default-ppm-repo', 'https://packagemanager.example.test/cran/latest'],

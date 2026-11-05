@@ -35,11 +35,7 @@ import { createJupyterKernelSpec } from './runtime/kernel-spec';
 import { RLanguageLsp } from './runtime/lsp';
 import { RRuntimeManager } from './runtime-manager';
 import { RSessionManager } from './session-manager';
-import {
-    quoteRString,
-    RuntimeCodeExecutionModeValue,
-    RuntimeErrorBehaviorValue,
-} from './rExecution';
+import { quoteRString, RuntimeCodeExecutionModeValue, RuntimeErrorBehaviorValue } from './rExecution';
 import {
     formatRuntimeName,
     getBestRInstallation,
@@ -72,7 +68,7 @@ const RUNTIME_SESSION_LOCATION = {
 
 function loadDefaultRIconBase64(
     context: vscode.ExtensionContext,
-    logChannel?: vscode.LogOutputChannel
+    logChannel?: vscode.LogOutputChannel,
 ): string | undefined {
     try {
         const iconPath = path.join(context.extensionPath, 'images', 'Rlogo.svg');
@@ -129,10 +125,7 @@ function createValidationLogChannel(): vscode.LogOutputChannel {
     } as vscode.LogOutputChannel;
 }
 
-function refreshInstallationFromProbe(
-    installation: RInstallation,
-    validatedInstallation: RInstallation,
-): void {
+function refreshInstallationFromProbe(installation: RInstallation, validatedInstallation: RInstallation): void {
     installation.homepath = validatedInstallation.homepath;
     installation.scriptpath = validatedInstallation.scriptpath;
     installation.semVersion = validatedInstallation.semVersion;
@@ -142,10 +135,8 @@ function refreshInstallationFromProbe(
     installation.supported = validatedInstallation.supported;
     installation.usable = validatedInstallation.usable;
     installation.reasonRejected = validatedInstallation.reasonRejected;
-    installation.packagerMetadata =
-        validatedInstallation.packagerMetadata ?? installation.packagerMetadata;
-    installation.locatorMetadata =
-        validatedInstallation.locatorMetadata ?? installation.locatorMetadata;
+    installation.packagerMetadata = validatedInstallation.packagerMetadata ?? installation.packagerMetadata;
+    installation.locatorMetadata = validatedInstallation.locatorMetadata ?? installation.locatorMetadata;
     installation.source = installation.source ?? validatedInstallation.source;
 
     if (installation.retPayload) {
@@ -156,16 +147,17 @@ function refreshInstallationFromProbe(
             version: installation.version,
             scriptPath: installation.scriptpath,
             orthogonal: installation.orthogonal,
-            locatorMetadata:
-                installation.retPayload.locatorMetadata ?? installation.locatorMetadata,
+            locatorMetadata: installation.retPayload.locatorMetadata ?? installation.locatorMetadata,
         };
     }
 }
 
-function normalizeRuntimeSource(
-    source: LanguageRuntimeMetadata['runtimeSource'],
-): RInstallationSource {
-    return source === 'configured' || source === 'conda' || source === 'path' || source === 'system' || source === 'pixi'
+function normalizeRuntimeSource(source: LanguageRuntimeMetadata['runtimeSource']): RInstallationSource {
+    return source === 'configured' ||
+        source === 'conda' ||
+        source === 'path' ||
+        source === 'system' ||
+        source === 'pixi'
         ? source
         : 'system';
 }
@@ -237,28 +229,18 @@ function restoreBasicInstallationFromMetadata(
     return restored;
 }
 
-export function restoreRInstallationFromMetadata(
-    metadata: LanguageRuntimeMetadata
-): RInstallation | undefined {
+export function restoreRInstallationFromMetadata(metadata: LanguageRuntimeMetadata): RInstallation | undefined {
     const extraRuntimeData = metadata.extraRuntimeData as PersistedRMetadataExtra | undefined;
     const normalizedSource = normalizeRuntimeSource(metadata.runtimeSource);
 
     if (extraRuntimeData) {
-        const restored = restoreRetInstallationFromMetadata(
-            metadata,
-            extraRuntimeData,
-            normalizedSource,
-        );
+        const restored = restoreRetInstallationFromMetadata(metadata, extraRuntimeData, normalizedSource);
         if (restored) {
             return restored;
         }
     }
 
-    return restoreBasicInstallationFromMetadata(
-        metadata,
-        extraRuntimeData ?? {},
-        normalizedSource,
-    );
+    return restoreBasicInstallationFromMetadata(metadata, extraRuntimeData ?? {}, normalizedSource);
 }
 
 export class RLanguageLspFactory implements ILanguageLspFactory {
@@ -270,13 +252,13 @@ export class RLanguageLspFactory implements ILanguageLspFactory {
         runtimeMetadata: LanguageRuntimeMetadata,
         sessionMetadata: IRuntimeSessionMetadata,
         dynState: LanguageRuntimeDynState,
-        logChannel: vscode.LogOutputChannel
+        logChannel: vscode.LogOutputChannel,
     ): ILanguageLsp {
         return new RLanguageLsp(
             runtimeMetadata.languageVersion,
             sessionMetadata,
             dynState,
-            this._languageLogChannel ?? logChannel
+            this._languageLogChannel ?? logChannel,
         );
     }
 }
@@ -298,16 +280,9 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
      * Initializes the NativeRFinder for RET-based discovery.
      * Must be called once with the extension context to wire up RET.
      */
-    initializeNativeDiscovery(
-        context: vscode.ExtensionContext,
-        logChannel: vscode.LogOutputChannel
-    ): void {
+    initializeNativeDiscovery(context: vscode.ExtensionContext, logChannel: vscode.LogOutputChannel): void {
         const languageLogChannel = this._languageLogChannel ?? logChannel;
-        const finder = getNativeRFinder(
-            context.extensionPath,
-            languageLogChannel,
-            context
-        );
+        const finder = getNativeRFinder(context.extensionPath, languageLogChannel, context);
         setNativeRFinder(finder);
         if (finder.available) {
             languageLogChannel.info('[R] Native R Environment Tools (RET) discovery initialized');
@@ -318,7 +293,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
 
     private _toRuntimeMetadata(
         installation: RInstallation,
-        logChannel?: vscode.LogOutputChannel
+        logChannel?: vscode.LogOutputChannel,
     ): LanguageRuntimeMetadata {
         return {
             runtimeId: createRuntimeId(installation.binpath, installation.version),
@@ -352,7 +327,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
 
     promptForInstallation(
         logChannel: vscode.LogOutputChannel,
-        options: ILanguageInstallationPickerOptions = {}
+        options: ILanguageInstallationPickerOptions = {},
     ): Promise<RInstallation | undefined> {
         return promptForRPath(this._languageLogChannel ?? logChannel, {
             forcePick: options.forcePick,
@@ -383,7 +358,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
     createRuntimeMetadata(
         _context: vscode.ExtensionContext,
         installation: RInstallation,
-        logChannel: vscode.LogOutputChannel
+        logChannel: vscode.LogOutputChannel,
     ): LanguageRuntimeMetadata {
         return this._toRuntimeMetadata(installation, this._languageLogChannel ?? logChannel);
     }
@@ -392,7 +367,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
         _context: vscode.ExtensionContext,
         installation: RInstallation,
         sessionMode: LanguageSessionMode,
-        logChannel: vscode.LogOutputChannel
+        logChannel: vscode.LogOutputChannel,
     ) {
         return createJupyterKernelSpec(
             this._extensionContext,
@@ -402,18 +377,12 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
         );
     }
 
-    async setWorkingDirectory(
-        session: ILanguageRuntimeSession,
-        workingDirectory: string,
-    ): Promise<void> {
-        await session.executeAndWait(
-            `setwd(${quoteRString(workingDirectory)})`,
-            {
-                mode: RuntimeCodeExecutionModeValue.Silent,
-                errorBehavior: RuntimeErrorBehaviorValue.Stop,
-                attribution: { source: 'ark.supervisor.setWorkingDirectory' },
-            },
-        );
+    async setWorkingDirectory(session: ILanguageRuntimeSession, workingDirectory: string): Promise<void> {
+        await session.executeAndWait(`setwd(${quoteRString(workingDirectory)})`, {
+            mode: RuntimeCodeExecutionModeValue.Silent,
+            errorBehavior: RuntimeErrorBehaviorValue.Stop,
+            attribution: { source: 'ark.supervisor.setWorkingDirectory' },
+        });
     }
 
     restoreInstallationFromMetadata(metadata: LanguageRuntimeMetadata): RInstallation | undefined {
@@ -455,15 +424,7 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
     }
 
     async shouldRecommendForWorkspace(): Promise<boolean> {
-        const globs = [
-            '**/*.R',
-            '**/*.Rmd',
-            '.Rprofile',
-            'renv.lock',
-            '.Rbuildignore',
-            '.Renviron',
-            '*.Rproj',
-        ];
+        const globs = ['**/*.R', '**/*.Rmd', '.Rprofile', 'renv.lock', '.Rbuildignore', '.Renviron', '*.Rproj'];
 
         const glob = `{${globs.join(',')}}`;
         return (await vscode.workspace.findFiles(glob, '**/node_modules/**', 1)).length > 0;
@@ -500,12 +461,8 @@ export class RBinaryProvider implements IBinaryProvider {
                     return `ark-${assetVersion}-${platform}.zip`;
                 },
                 archiveType: 'zip',
-                installDir: path.join(
-                    this._extensionContext.extensionPath,
-                    'resources',
-                    'ark',
-                ),
-                platformOverride: (platform) => platform.startsWith('darwin') ? 'darwin-universal' : platform,
+                installDir: path.join(this._extensionContext.extensionPath, 'resources', 'ark'),
+                platformOverride: (platform) => (platform.startsWith('darwin') ? 'darwin-universal' : platform),
             },
         };
 
@@ -530,14 +487,9 @@ export class RBinaryProvider implements IBinaryProvider {
                 version: retVersion,
                 reportedVersion: retVersion.replace(/^v/, ''),
                 binaryName: process.platform === 'win32' ? 'ret.exe' : 'ret',
-                archivePattern: (version, platform) =>
-                    `ret-${version}-${platform}.tar.gz`,
+                archivePattern: (version, platform) => `ret-${version}-${platform}.tar.gz`,
                 archiveType: 'tar.gz',
-                installDir: path.join(
-                    this._extensionContext.extensionPath,
-                    'resources',
-                    'ret',
-                ),
+                installDir: path.join(this._extensionContext.extensionPath, 'resources', 'ret'),
             };
         }
 
@@ -546,9 +498,7 @@ export class RBinaryProvider implements IBinaryProvider {
 }
 
 function toArkReportedVersion(releaseVersion: string): string {
-    const match = releaseVersion.match(
-        /^ark-(\d+\.\d+\.\d+)-(\d+)-([0-9a-f]+)$/i,
-    );
+    const match = releaseVersion.match(/^ark-(\d+\.\d+\.\d+)-(\d+)-([0-9a-f]+)$/i);
     if (!match) {
         return releaseVersion.replace(/^ark-/, '');
     }
@@ -623,11 +573,12 @@ export class RLanguageContribution {
                 id: 'r.help',
                 revision: 1,
                 kind: 'help',
-                activate: ({ services: value }) => registerHelpActions(
-                    this.runtimeProvider.languageId,
-                    this.runtimeProvider.languageName,
-                    services(value),
-                ),
+                activate: ({ services: value }) =>
+                    registerHelpActions(
+                        this.runtimeProvider.languageId,
+                        this.runtimeProvider.languageName,
+                        services(value),
+                    ),
             },
             {
                 id: 'r.commands',
@@ -656,7 +607,7 @@ export class RLanguageContribution {
     private registerPackageManager(services: ILanguageContributionServices): vscode.Disposable {
         return services.positronPackagesService.registerPackageManagerProvider({
             languageId: this.runtimeProvider.languageId,
-            createPackageManager: session => new RPackageManager(session, services),
+            createPackageManager: (session) => new RPackageManager(session, services),
         });
     }
 
@@ -680,14 +631,9 @@ export class RLanguageContribution {
                     // but preserve editor focus unless a caller explicitly requests input focus.
                     await services.positronConsoleService.revealConsole(true);
 
-                    const preferredRuntime =
-                        services.runtimeStartupService.getPreferredRuntime(R_LANGUAGE_ID);
+                    const preferredRuntime = services.runtimeStartupService.getPreferredRuntime(R_LANGUAGE_ID);
                     if (preferredRuntime) {
-                        await this._api.startRuntime(
-                            preferredRuntime,
-                            'positron.r.startConsole command',
-                            true,
-                        );
+                        await this._api.startRuntime(preferredRuntime, 'positron.r.startConsole command', true);
                         return;
                     }
 
@@ -709,11 +655,7 @@ export class RLanguageContribution {
                         installation,
                         services.logChannel,
                     );
-                    await this._api.startRuntime(
-                        runtimeMetadata,
-                        'positron.r.startConsole command',
-                        true,
-                    );
+                    await this._api.startRuntime(runtimeMetadata, 'positron.r.startConsole command', true);
                 } catch (error) {
                     services.logChannel.error(`[R] Failed to start console session: ${error}`);
                     vscode.window.showErrorMessage(`Failed to start R session: ${error}`);
@@ -739,16 +681,17 @@ export class RLanguageContribution {
                         forcePick: true,
                         allowBrowse: true,
                         persistSelection: true,
-                        preselectRuntimePath: activeSession?.runtimeMetadata.languageId === R_LANGUAGE_ID
-                            ? activeSession.runtimeMetadata.runtimePath
-                            : undefined,
+                        preselectRuntimePath:
+                            activeSession?.runtimeMetadata.languageId === R_LANGUAGE_ID
+                                ? activeSession.runtimeMetadata.runtimePath
+                                : undefined,
                         title: 'Select R Installation',
                         placeHolder: 'Select R installation to use',
-                    }
+                    },
                 );
                 if (installation) {
                     vscode.window.showInformationMessage(
-                        `Using ${this.runtimeProvider.formatRuntimeName(installation)} at ${this.runtimeProvider.getRuntimePath(installation)}`
+                        `Using ${this.runtimeProvider.formatRuntimeName(installation)} at ${this.runtimeProvider.getRuntimePath(installation)}`,
                     );
                 }
             }),
@@ -761,7 +704,7 @@ export class RLanguageContribution {
                     return;
                 }
 
-                await editor.edit(editBuilder => {
+                await editor.edit((editBuilder) => {
                     for (const selection of editor.selections) {
                         editBuilder.replace(selection, ' <- ');
                     }
@@ -773,7 +716,7 @@ export class RLanguageContribution {
                     return;
                 }
 
-                await editor.edit(editBuilder => {
+                await editor.edit((editBuilder) => {
                     for (const selection of editor.selections) {
                         editBuilder.replace(selection, ' |> ');
                     }
@@ -783,9 +726,6 @@ export class RLanguageContribution {
     }
 
     private registerDataEditors(services: ILanguageContributionServices): vscode.Disposable[] {
-        return [
-            RDataEditorProvider.register(services),
-            RdsEditorProvider.register(services),
-        ];
+        return [RDataEditorProvider.register(services), RdsEditorProvider.register(services)];
     }
 }

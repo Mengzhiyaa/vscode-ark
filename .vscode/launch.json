@@ -9,10 +9,7 @@
         "--extensionDevelopmentPath=${workspaceFolder}",
         "--extensionDevelopmentPath=${workspaceFolder}/../vscode-supervisor"
       ],
-      "outFiles": [
-        "${workspaceFolder}/dist/**/*.js",
-        "${workspaceFolder}/../vscode-supervisor/dist/**/*.js"
-      ],
+      "outFiles": ["${workspaceFolder}/dist/**/*.js", "${workspaceFolder}/../vscode-supervisor/dist/**/*.js"],
       "preLaunchTask": "prepare ark extension development"
     },
     {

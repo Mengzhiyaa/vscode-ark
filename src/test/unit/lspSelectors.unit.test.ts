@@ -9,20 +9,20 @@ import {
 
 suite('[Unit] Ark LSP selectors', () => {
     test('cover extension-contributed R file types used in the editor', () => {
-        const patterns = R_DOCUMENT_SELECTORS
-            .filter((selector): selector is { pattern: string } =>
+        const patterns = R_DOCUMENT_SELECTORS.filter(
+            (selector): selector is { pattern: string } =>
                 typeof selector === 'object' &&
                 selector !== null &&
                 'pattern' in selector &&
-                typeof selector.pattern === 'string')
-            .map(selector => selector.pattern);
-        const schemes = R_DOCUMENT_SELECTORS
-            .filter((selector): selector is { scheme: string } =>
+                typeof selector.pattern === 'string',
+        ).map((selector) => selector.pattern);
+        const schemes = R_DOCUMENT_SELECTORS.filter(
+            (selector): selector is { scheme: string } =>
                 typeof selector === 'object' &&
                 selector !== null &&
                 'scheme' in selector &&
-                typeof selector.scheme === 'string')
-            .map(selector => selector.scheme);
+                typeof selector.scheme === 'string',
+        ).map((selector) => selector.scheme);
 
         assert.ok(patterns.includes('**/*.rt'));
         assert.ok(patterns.includes('**/*.rhistory'));
@@ -34,24 +34,30 @@ suite('[Unit] Ark LSP selectors', () => {
         const selector = getDocumentSelectorForSession(notebookUri);
         const selectorEntries = Array.isArray(selector) ? selector : [selector];
 
-        assert.ok(selectorEntries.some((entry) =>
-            typeof entry === 'object' &&
-            entry !== null &&
-            'pattern' in entry &&
-            entry.pattern === notebookUri.fsPath,
-        ));
-        assert.ok(selectorEntries.some((entry) =>
-            typeof entry === 'object' &&
-            entry !== null &&
-            'pattern' in entry &&
-            entry.pattern === '**/.vdoc.*.{r,R}',
-        ));
-        assert.ok(selectorEntries.some((entry) =>
-            typeof entry === 'object' &&
-            entry !== null &&
-            'scheme' in entry &&
-            entry.scheme === 'inmemory',
-        ));
+        assert.ok(
+            selectorEntries.some(
+                (entry) =>
+                    typeof entry === 'object' &&
+                    entry !== null &&
+                    'pattern' in entry &&
+                    entry.pattern === notebookUri.fsPath,
+            ),
+        );
+        assert.ok(
+            selectorEntries.some(
+                (entry) =>
+                    typeof entry === 'object' &&
+                    entry !== null &&
+                    'pattern' in entry &&
+                    entry.pattern === '**/.vdoc.*.{r,R}',
+            ),
+        );
+        assert.ok(
+            selectorEntries.some(
+                (entry) =>
+                    typeof entry === 'object' && entry !== null && 'scheme' in entry && entry.scheme === 'inmemory',
+            ),
+        );
     });
 
     test('filters diagnostics for assistant widgets and quarto vdocs', () => {
@@ -60,13 +66,12 @@ suite('[Unit] Ark LSP selectors', () => {
             false,
         );
         assert.strictEqual(
-            shouldHandleLspDiagnostics(vscode.Uri.parse('file:///workspace/.vdoc.11111111-2222-3333-4444-555555555555.r')),
+            shouldHandleLspDiagnostics(
+                vscode.Uri.parse('file:///workspace/.vdoc.11111111-2222-3333-4444-555555555555.r'),
+            ),
             false,
         );
-        assert.strictEqual(
-            shouldHandleLspDiagnostics(vscode.Uri.parse('file:///workspace/script.R')),
-            true,
-        );
+        assert.strictEqual(shouldHandleLspDiagnostics(vscode.Uri.parse('file:///workspace/script.R')), true);
     });
 
     test('filters completion ownership between console and notebook sessions', () => {

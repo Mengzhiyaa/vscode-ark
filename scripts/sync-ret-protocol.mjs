@@ -18,14 +18,10 @@ const sourceRepoRoot = path.resolve(
 const targetDir = path.join(repoRoot, 'src', 'generated', 'ret-protocol');
 
 function generateProtocol(outputDir) {
-    execFileSync(
-        'cargo',
-        ['run', '-q', '-p', 'ret-core', '--example', 'export-protocol-ts', '--', outputDir],
-        {
-            cwd: sourceRepoRoot,
-            stdio: 'inherit',
-        },
-    );
+    execFileSync('cargo', ['run', '-q', '-p', 'ret-core', '--example', 'export-protocol-ts', '--', outputDir], {
+        cwd: sourceRepoRoot,
+        stdio: 'inherit',
+    });
 }
 
 function listFiles(dir) {
@@ -33,7 +29,8 @@ function listFiles(dir) {
         return [];
     }
 
-    return fs.readdirSync(dir)
+    return fs
+        .readdirSync(dir)
         .filter((entry) => fs.statSync(path.join(dir, entry)).isFile())
         .sort();
 }
@@ -55,10 +52,7 @@ function compareDirectories(leftDir, rightDir) {
             return false;
         }
 
-        if (
-            readNormalized(path.join(leftDir, fileName)) !==
-            readNormalized(path.join(rightDir, fileName))
-        ) {
+        if (readNormalized(path.join(leftDir, fileName)) !== readNormalized(path.join(rightDir, fileName))) {
             return false;
         }
     }

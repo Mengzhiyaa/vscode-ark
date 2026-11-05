@@ -47,7 +47,7 @@ export async function assertSelectedEditor(uri: vscode.Uri, text: string) {
         assert.match(
             editor.document.getText(),
             new RegExp(text),
-            `Unexpected editor contents for ${uri.fsPath}:\n${editor.document.getText()}\n\nExpected:\n${text}`
+            `Unexpected editor contents for ${uri.fsPath}:\n${editor.document.getText()}\n\nExpected:\n${text}`,
         );
     });
 }

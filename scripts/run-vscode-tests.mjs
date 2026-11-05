@@ -12,9 +12,7 @@ function hasHeadlessXvfbSupport() {
 
 const cliArgs = process.argv.slice(2);
 const command = hasHeadlessXvfbSupport() ? 'xvfb-run' : 'vscode-test';
-const commandArgs = command === 'xvfb-run'
-    ? ['-a', 'vscode-test', ...cliArgs]
-    : cliArgs;
+const commandArgs = command === 'xvfb-run' ? ['-a', 'vscode-test', ...cliArgs] : cliArgs;
 
 const result = spawnSync(command, commandArgs, {
     stdio: 'inherit',

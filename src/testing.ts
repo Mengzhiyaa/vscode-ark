@@ -8,11 +8,7 @@ import {
     RuntimeCodeExecutionModeValue,
     RuntimeErrorBehaviorValue,
 } from './rExecution';
-import {
-    detectRPackage,
-    refreshRTestthatContexts,
-    TESTTHAT_TEST_FILE_GLOB,
-} from './contexts';
+import { detectRPackage, refreshRTestthatContexts, TESTTHAT_TEST_FILE_GLOB } from './contexts';
 
 interface TestItemData {
     uri: vscode.Uri;
@@ -23,15 +19,12 @@ export async function setupRTestExplorer(
     context: vscode.ExtensionContext,
     services: ILanguageContributionServices,
 ): Promise<vscode.Disposable | undefined> {
-    if (!isRTestingEnabled() || !await detectRPackage()) {
+    if (!isRTestingEnabled() || !(await detectRPackage())) {
         await refreshRTestthatContexts(false);
         return undefined;
     }
 
-    const controller = vscode.tests.createTestController(
-        'rPackageTests',
-        'R Package Test Explorer',
-    );
+    const controller = vscode.tests.createTestController('rPackageTests', 'R Package Test Explorer');
     const itemData = new WeakMap<vscode.TestItem, TestItemData>();
 
     const discover = async () => {
@@ -62,12 +55,12 @@ export async function setupRTestExplorer(
             if (request.include?.length) {
                 queue.push(...request.include);
             } else {
-                controller.items.forEach(item => queue.push(item));
+                controller.items.forEach((item) => queue.push(item));
             }
 
-            const excluded = new Set(request.exclude?.map(item => item.id));
-            const included = queue.filter(item => !excluded.has(item.id));
-            included.forEach(item => run.enqueued(item));
+            const excluded = new Set(request.exclude?.map((item) => item.id));
+            const included = queue.filter((item) => !excluded.has(item.id));
+            included.forEach((item) => run.enqueued(item));
 
             try {
                 for (const item of included) {
@@ -93,7 +86,9 @@ export async function setupRTestExplorer(
                                 source: 'r.testthat',
                                 mode: RuntimeCodeExecutionModeValue.NonInteractive,
                             });
-                            session = services.runtimeSessionService.activeSessions.find(candidate => candidate.sessionId === sessionId);
+                            session = services.runtimeSessionService.activeSessions.find(
+                                (candidate) => candidate.sessionId === sessionId,
+                            );
                         }
                         if (!session) {
                             throw new Error('No R session is available to run package tests.');
@@ -134,9 +129,15 @@ export async function setupRTestExplorer(
 
     const watcher = vscode.workspace.createFileSystemWatcher(TESTTHAT_TEST_FILE_GLOB);
     context.subscriptions.push(
-        watcher.onDidCreate(() => { void discover(); }),
-        watcher.onDidDelete(() => { void discover(); }),
-        watcher.onDidChange(() => { void discover(); }),
+        watcher.onDidCreate(() => {
+            void discover();
+        }),
+        watcher.onDidDelete(() => {
+            void discover();
+        }),
+        watcher.onDidChange(() => {
+            void discover();
+        }),
     );
 
     await discover();

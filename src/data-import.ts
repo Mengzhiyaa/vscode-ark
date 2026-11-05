@@ -5,33 +5,38 @@
 
 import * as vscode from 'vscode';
 import type {
-    IDataImporter, IDataImportRequest, IDataImportResult, IDataImportView,
-    IDataImportSearchFilter, IDataImportRowFilter, ISupervisorFrameworkApi,
+    IDataImporter,
+    IDataImportRequest,
+    IDataImportResult,
+    IDataImportView,
+    IDataImportSearchFilter,
+    IDataImportRowFilter,
+    ISupervisorFrameworkApi,
 } from './types/supervisor-api';
 
 /** A request to generate a readr load statement. */
 export interface ReadrImportRequest {
-	/**
-	 * The path of the file to load as a ready-to-embed string literal, already quoted and escaped
-	 * (the output of the importer path formatter): workspace-relative when the file is inside
-	 * the workspace, absolute otherwise.
-	 */
-	pathLiteral: string;
+    /**
+     * The path of the file to load as a ready-to-embed string literal, already quoted and escaped
+     * (the output of the importer path formatter): workspace-relative when the file is inside
+     * the workspace, absolute otherwise.
+     */
+    pathLiteral: string;
 
-	/** The target variable name. */
-	variableName: string;
+    /** The target variable name. */
+    variableName: string;
 
-	/** Whether the first row holds column names. Treated as true when absent. */
-	hasHeaderRow?: boolean;
+    /** Whether the first row holds column names. Treated as true when absent. */
+    hasHeaderRow?: boolean;
 
-	/** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
-	view?: IDataImportView;
+    /** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
+    view?: IDataImportView;
 }
 
 /** The generated code plus anything in the view it does not reproduce. */
 export interface RImportResult {
-	code: string;
-	unsupported: string[];
+    code: string;
+    unsupported: string[];
 }
 
 /**
@@ -41,24 +46,24 @@ export interface RImportResult {
  * literal.
  */
 export function escapeRString(value: string): string {
-	return value.replace(/[\\"\u0000-\u001f\u007f]/g, (character) => {
-		switch (character) {
-			case '\\':
-				return '\\\\';
-			case '"':
-				return '\\"';
-			case '\n':
-				return '\\n';
-			case '\r':
-				return '\\r';
-			case '\t':
-				return '\\t';
-			default: {
-				const code = character.charCodeAt(0).toString(16).padStart(2, '0');
-				return `\\x${code}`;
-			}
-		}
-	});
+    return value.replace(/[\\"\u0000-\u001f\u007f]/g, (character) => {
+        switch (character) {
+            case '\\':
+                return '\\\\';
+            case '"':
+                return '\\"';
+            case '\n':
+                return '\\n';
+            case '\r':
+                return '\\r';
+            case '\t':
+                return '\\t';
+            default: {
+                const code = character.charCodeAt(0).toString(16).padStart(2, '0');
+                return `\\x${code}`;
+            }
+        }
+    });
 }
 
 /**
@@ -71,10 +76,26 @@ export function escapeRString(value: string): string {
  * a complete list is easier to check against the language definition than a filtered one.
  */
 export const R_RESERVED_NAMES = [
-	'if', 'else', 'repeat', 'while', 'function', 'for', 'next', 'break', 'in',
-	'TRUE', 'FALSE', 'NULL', 'Inf', 'NaN', 'NA',
-	'NA_integer_', 'NA_real_', 'NA_complex_', 'NA_character_',
-	'...',
+    'if',
+    'else',
+    'repeat',
+    'while',
+    'function',
+    'for',
+    'next',
+    'break',
+    'in',
+    'TRUE',
+    'FALSE',
+    'NULL',
+    'Inf',
+    'NaN',
+    'NA',
+    'NA_integer_',
+    'NA_real_',
+    'NA_complex_',
+    'NA_character_',
+    '...',
 ];
 
 /**
@@ -83,7 +104,7 @@ export const R_RESERVED_NAMES = [
  * directory named `x.tsv` in the middle of the path.
  */
 function isTabSeparated(pathLiteral: string): boolean {
-	return /\.tsv"$/i.test(pathLiteral);
+    return /\.tsv"$/i.test(pathLiteral);
 }
 
 /**
@@ -94,10 +115,10 @@ const SYNTACTIC_R_NAME = /^(?:[a-zA-Z]|\.(?![0-9]))[a-zA-Z0-9._]*$/;
 
 /** Renders a column reference, backticked when the name is not syntactic (or is reserved). */
 function rColumn(columnName: string): string {
-	if (SYNTACTIC_R_NAME.test(columnName) && !R_RESERVED_NAMES.includes(columnName)) {
-		return columnName;
-	}
-	return '`' + columnName.replace(/\\/g, '\\\\').replace(/`/g, '\\`') + '`';
+    if (SYNTACTIC_R_NAME.test(columnName) && !R_RESERVED_NAMES.includes(columnName)) {
+        return columnName;
+    }
+    return '`' + columnName.replace(/\\/g, '\\\\').replace(/`/g, '\\`') + '`';
 }
 
 /** Display types whose stringified values are emitted as bare numeric literals. */
@@ -110,102 +131,102 @@ const NUMERIC_LITERAL = /^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
  * undefined when it cannot be one (which routes the whole filter to `unsupported`).
  */
 function rLiteral(value: string, columnType: string): string | undefined {
-	const trimmed = value.trim();
-	if (NUMERIC_COLUMN_TYPES.has(columnType)) {
-		return NUMERIC_LITERAL.test(trimmed) ? trimmed : undefined;
-	}
-	if (columnType === 'boolean') {
-		if (/^true$/i.test(trimmed)) {
-			return 'TRUE';
-		}
-		if (/^false$/i.test(trimmed)) {
-			return 'FALSE';
-		}
-		return undefined;
-	}
-	if (columnType === 'string') {
-		return `"${escapeRString(value)}"`;
-	}
-	return undefined;
+    const trimmed = value.trim();
+    if (NUMERIC_COLUMN_TYPES.has(columnType)) {
+        return NUMERIC_LITERAL.test(trimmed) ? trimmed : undefined;
+    }
+    if (columnType === 'boolean') {
+        if (/^true$/i.test(trimmed)) {
+            return 'TRUE';
+        }
+        if (/^false$/i.test(trimmed)) {
+            return 'FALSE';
+        }
+        return undefined;
+    }
+    if (columnType === 'string') {
+        return `"${escapeRString(value)}"`;
+    }
+    return undefined;
 }
 
 function rSearchTerm(column: string, filter: IDataImportSearchFilter): string {
-	switch (filter.searchType) {
-		case 'contains':
-		case 'not_contains': {
-			// fixed = TRUE is a literal, case-sensitive match; the insensitive variant lowers
-			// both sides rather than treating the term as a regex with ignore.case.
-			const match = filter.caseSensitive
-				? `grepl("${escapeRString(filter.term)}", ${column}, fixed = TRUE)`
-				: `grepl("${escapeRString(filter.term.toLowerCase())}", tolower(${column}), fixed = TRUE)`;
-			if (filter.searchType === 'contains') {
-				return match;
-			}
-			// grepl() reports FALSE for NA, so the bare negation would keep null rows, while the
-			// backend's `NOT LIKE` yields NULL for them and drops the row.
-			return `(!is.na(${column}) & !${match})`;
-		}
-		case 'starts_with':
-		case 'ends_with': {
-			const fn = filter.searchType === 'starts_with' ? 'startsWith' : 'endsWith';
-			const target = filter.caseSensitive ? column : `tolower(${column})`;
-			const term = filter.caseSensitive ? filter.term : filter.term.toLowerCase();
-			return `${fn}(${target}, "${escapeRString(term)}")`;
-		}
-		case 'regex_match': {
-			const ignoreCase = filter.caseSensitive ? '' : ', ignore.case = TRUE';
-			return `grepl("${escapeRString(filter.term)}", ${column}${ignoreCase})`;
-		}
-	}
+    switch (filter.searchType) {
+        case 'contains':
+        case 'not_contains': {
+            // fixed = TRUE is a literal, case-sensitive match; the insensitive variant lowers
+            // both sides rather than treating the term as a regex with ignore.case.
+            const match = filter.caseSensitive
+                ? `grepl("${escapeRString(filter.term)}", ${column}, fixed = TRUE)`
+                : `grepl("${escapeRString(filter.term.toLowerCase())}", tolower(${column}), fixed = TRUE)`;
+            if (filter.searchType === 'contains') {
+                return match;
+            }
+            // grepl() reports FALSE for NA, so the bare negation would keep null rows, while the
+            // backend's `NOT LIKE` yields NULL for them and drops the row.
+            return `(!is.na(${column}) & !${match})`;
+        }
+        case 'starts_with':
+        case 'ends_with': {
+            const fn = filter.searchType === 'starts_with' ? 'startsWith' : 'endsWith';
+            const target = filter.caseSensitive ? column : `tolower(${column})`;
+            const term = filter.caseSensitive ? filter.term : filter.term.toLowerCase();
+            return `${fn}(${target}, "${escapeRString(term)}")`;
+        }
+        case 'regex_match': {
+            const ignoreCase = filter.caseSensitive ? '' : ', ignore.case = TRUE';
+            return `grepl("${escapeRString(filter.term)}", ${column}${ignoreCase})`;
+        }
+    }
 }
 
 /** Translates one row filter into a dplyr::filter() term. Undefined means untranslatable. */
 function rFilterTerm(filter: IDataImportRowFilter): string | undefined {
-	const column = rColumn(filter.columnName);
-	switch (filter.filterType) {
-		case 'is_null':
-			return `is.na(${column})`;
-		case 'not_null':
-			return `!is.na(${column})`;
-		case 'is_empty':
-			return `(${column} == "")`;
-		case 'not_empty':
-			return `(${column} != "")`;
-		case 'is_true':
-			return column;
-		case 'is_false':
-			return `!${column}`;
-		case 'compare': {
-			const literal = rLiteral(filter.value, filter.columnType);
-			if (literal === undefined) {
-				return undefined;
-			}
-			const op = filter.op === '=' ? '==' : filter.op;
-			return `${column} ${op} ${literal}`;
-		}
-		case 'between':
-		case 'not_between': {
-			const left = rLiteral(filter.leftValue, filter.columnType);
-			const right = rLiteral(filter.rightValue, filter.columnType);
-			if (left === undefined || right === undefined) {
-				return undefined;
-			}
-			const term = `between(${column}, ${left}, ${right})`;
-			return filter.filterType === 'between' ? term : `!${term}`;
-		}
-		case 'set_membership': {
-			const literals = filter.values.map(value => rLiteral(value, filter.columnType));
-			if (literals.some(literal => literal === undefined)) {
-				return undefined;
-			}
-			// `%in%` reports FALSE for NA, so the negation would keep null rows the backend's
-			// `NOT IN` drops.
-			const term = `(${column} %in% c(${literals.join(', ')}))`;
-			return filter.inclusive ? term : `(!is.na(${column}) & !${term})`;
-		}
-		case 'search':
-			return rSearchTerm(column, filter);
-	}
+    const column = rColumn(filter.columnName);
+    switch (filter.filterType) {
+        case 'is_null':
+            return `is.na(${column})`;
+        case 'not_null':
+            return `!is.na(${column})`;
+        case 'is_empty':
+            return `(${column} == "")`;
+        case 'not_empty':
+            return `(${column} != "")`;
+        case 'is_true':
+            return column;
+        case 'is_false':
+            return `!${column}`;
+        case 'compare': {
+            const literal = rLiteral(filter.value, filter.columnType);
+            if (literal === undefined) {
+                return undefined;
+            }
+            const op = filter.op === '=' ? '==' : filter.op;
+            return `${column} ${op} ${literal}`;
+        }
+        case 'between':
+        case 'not_between': {
+            const left = rLiteral(filter.leftValue, filter.columnType);
+            const right = rLiteral(filter.rightValue, filter.columnType);
+            if (left === undefined || right === undefined) {
+                return undefined;
+            }
+            const term = `between(${column}, ${left}, ${right})`;
+            return filter.filterType === 'between' ? term : `!${term}`;
+        }
+        case 'set_membership': {
+            const literals = filter.values.map((value) => rLiteral(value, filter.columnType));
+            if (literals.some((literal) => literal === undefined)) {
+                return undefined;
+            }
+            // `%in%` reports FALSE for NA, so the negation would keep null rows the backend's
+            // `NOT IN` drops.
+            const term = `(${column} %in% c(${literals.join(', ')}))`;
+            return filter.inclusive ? term : `(!is.na(${column}) & !${term})`;
+        }
+        case 'search':
+            return rSearchTerm(column, filter);
+    }
 }
 
 /**
@@ -218,41 +239,37 @@ function rFilterTerm(filter: IDataImportRowFilter): string | undefined {
  * against the backend's actual filtering behavior, or the generated code could silently diverge
  * from the on-screen filtered rows.
  */
-function translateView(
-	view: IDataImportView,
-	hasHeaderRow: boolean | undefined,
-	unsupported: string[]
-): string[] {
-	if (hasHeaderRow === false) {
-		// A headerless read_csv names columns X1..Xn, so the Data Explorer's column names would
-		// not exist in the data frame the generated code operates on.
-		unsupported.push('filters and sorts (the file has no header row, so the loaded columns are not named)');
-		return [];
-	}
+function translateView(view: IDataImportView, hasHeaderRow: boolean | undefined, unsupported: string[]): string[] {
+    if (hasHeaderRow === false) {
+        // A headerless read_csv names columns X1..Xn, so the Data Explorer's column names would
+        // not exist in the data frame the generated code operates on.
+        unsupported.push('filters and sorts (the file has no header row, so the loaded columns are not named)');
+        return [];
+    }
 
-	const verbs: string[] = [];
+    const verbs: string[] = [];
 
-	let condition = '';
-	for (const filter of view.rowFilters) {
-		const term = rFilterTerm(filter);
-		if (term === undefined) {
-			unsupported.push(`filter on "${filter.columnName}" (${filter.filterType})`);
-			continue;
-		}
-		condition = condition.length === 0 ? term : `${condition} ${filter.condition === 'or' ? '|' : '&'} ${term}`;
-	}
-	if (condition.length > 0) {
-		verbs.push(`filter(${condition})`);
-	}
+    let condition = '';
+    for (const filter of view.rowFilters) {
+        const term = rFilterTerm(filter);
+        if (term === undefined) {
+            unsupported.push(`filter on "${filter.columnName}" (${filter.filterType})`);
+            continue;
+        }
+        condition = condition.length === 0 ? term : `${condition} ${filter.condition === 'or' ? '|' : '&'} ${term}`;
+    }
+    if (condition.length > 0) {
+        verbs.push(`filter(${condition})`);
+    }
 
-	if (view.sortKeys.length > 0) {
-		const keys = view.sortKeys
-			.map(key => key.ascending ? rColumn(key.columnName) : `desc(${rColumn(key.columnName)})`)
-			.join(', ');
-		verbs.push(`arrange(${keys})`);
-	}
+    if (view.sortKeys.length > 0) {
+        const keys = view.sortKeys
+            .map((key) => (key.ascending ? rColumn(key.columnName) : `desc(${rColumn(key.columnName)})`))
+            .join(', ');
+        verbs.push(`arrange(${keys})`);
+    }
 
-	return verbs;
+    return verbs;
 }
 
 /**
@@ -261,35 +278,31 @@ function translateView(
  * call differs between packages.
  */
 function assembleRImportCode(
-	libraryName: string,
-	loadCall: string,
-	variableName: string,
-	view: IDataImportView | undefined,
-	hasHeaderRowForView: boolean | undefined,
+    libraryName: string,
+    loadCall: string,
+    variableName: string,
+    view: IDataImportView | undefined,
+    hasHeaderRowForView: boolean | undefined,
 ): RImportResult {
-	const unsupported: string[] = [];
-	const verbs = view ? translateView(view, hasHeaderRowForView, unsupported) : [];
+    const unsupported: string[] = [];
+    const verbs = view ? translateView(view, hasHeaderRowForView, unsupported) : [];
 
-	const lines = [`library(${libraryName})`];
-	if (verbs.length > 0) {
-		lines.push('library(dplyr)');
-	}
-	lines.push(
-		'',
-		`# Load ${variableName} data`,
-		`${variableName} <- ${loadCall}`,
-	);
-	if (verbs.length > 0) {
-		lines.push(
-			'',
-			'# Filter and sort as shown in the Data Explorer',
-			`${variableName} <- ${variableName} |>`,
-			...verbs.map((verb, index) => `  ${verb}${index < verbs.length - 1 ? ' |>' : ''}`),
-		);
-	}
-	lines.push('');
+    const lines = [`library(${libraryName})`];
+    if (verbs.length > 0) {
+        lines.push('library(dplyr)');
+    }
+    lines.push('', `# Load ${variableName} data`, `${variableName} <- ${loadCall}`);
+    if (verbs.length > 0) {
+        lines.push(
+            '',
+            '# Filter and sort as shown in the Data Explorer',
+            `${variableName} <- ${variableName} |>`,
+            ...verbs.map((verb, index) => `  ${verb}${index < verbs.length - 1 ? ' |>' : ''}`),
+        );
+    }
+    lines.push('');
 
-	return { code: lines.join('\n'), unsupported };
+    return { code: lines.join('\n'), unsupported };
 }
 
 /**
@@ -300,74 +313,74 @@ function assembleRImportCode(
  * readable.
  */
 export function generateReadrImportCode(request: ReadrImportRequest): RImportResult {
-	const args = [request.pathLiteral];
-	if (request.hasHeaderRow === false) {
-		args.push('col_names = FALSE');
-	}
-	const readFunction = isTabSeparated(request.pathLiteral) ? 'read_tsv' : 'read_csv';
-	return assembleRImportCode(
-		'readr',
-		`${readFunction}(${args.join(', ')})`,
-		request.variableName,
-		request.view,
-		request.hasHeaderRow,
-	);
+    const args = [request.pathLiteral];
+    if (request.hasHeaderRow === false) {
+        args.push('col_names = FALSE');
+    }
+    const readFunction = isTabSeparated(request.pathLiteral) ? 'read_tsv' : 'read_csv';
+    return assembleRImportCode(
+        'readr',
+        `${readFunction}(${args.join(', ')})`,
+        request.variableName,
+        request.view,
+        request.hasHeaderRow,
+    );
 }
 
 /** A request to generate a readxl load statement. */
 export interface ReadxlImportRequest {
-	/**
-	 * The path of the workbook to load as a ready-to-embed string literal, already quoted and
-	 * escaped (the output of the importer path formatter): workspace-relative when the file
-	 * is inside the workspace, absolute otherwise.
-	 */
-	pathLiteral: string;
+    /**
+     * The path of the workbook to load as a ready-to-embed string literal, already quoted and
+     * escaped (the output of the importer path formatter): workspace-relative when the file
+     * is inside the workspace, absolute otherwise.
+     */
+    pathLiteral: string;
 
-	/** The target variable name. */
-	variableName: string;
+    /** The target variable name. */
+    variableName: string;
 
-	/** Whether the first row holds column names. Treated as true when absent. */
-	hasHeaderRow?: boolean;
+    /** Whether the first row holds column names. Treated as true when absent. */
+    hasHeaderRow?: boolean;
 
-	/** The worksheet to read. Omitted means the first sheet. */
-	sheetName?: string;
+    /** The worksheet to read. Omitted means the first sheet. */
+    sheetName?: string;
 
-	/** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
-	view?: IDataImportView;
+    /** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
+    view?: IDataImportView;
 }
 
 /** Generates the readxl code that loads an Excel workbook into a data frame. */
 export function generateReadxlImportCode(request: ReadxlImportRequest): RImportResult {
-	const args = [request.pathLiteral];
-	if (request.sheetName !== undefined) {
-		args.push(`sheet = "${escapeRString(request.sheetName)}"`);
-	}
-	if (request.hasHeaderRow === false) {
-		args.push('col_names = FALSE');
-	}
-	return assembleRImportCode(
-		'readxl',
-		`read_excel(${args.join(', ')})`,
-		request.variableName,
-		request.view,
-		request.hasHeaderRow,
-	);
+    const args = [request.pathLiteral];
+    if (request.sheetName !== undefined) {
+        args.push(`sheet = "${escapeRString(request.sheetName)}"`);
+    }
+    if (request.hasHeaderRow === false) {
+        args.push('col_names = FALSE');
+    }
+    return assembleRImportCode(
+        'readxl',
+        `read_excel(${args.join(', ')})`,
+        request.variableName,
+        request.view,
+        request.hasHeaderRow,
+    );
 }
 
 /** A request to generate a nanoparquet load statement. */
 export interface NanoparquetImportRequest {
-	/**
-	 * The path of the file to load as a ready-to-embed string literal, already quoted and escaped
-	 * (the output of the importer path formatter): workspace-relative when the file is inside
-	 * the workspace, absolute otherwise.
-	 */
-	pathLiteral: string;
+    /**
+     * The path of the file to load as a ready-to-embed string literal, already quoted and escaped
+     * (the output of the importer path formatter): workspace-relative when the file is inside
+     * the workspace, absolute otherwise.
+     */
+    pathLiteral: string;
 
-	/** The target variable name. */
-	variableName: string;
+    /** The target variable name. */
+    variableName: string;
 
-	/** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
-	view?: IDataImportView;
+    /** The Data Explorer view (filters and sorts) to reproduce after the load, if requested. */
+    view?: IDataImportView;
 }
 
 /**
@@ -376,13 +389,13 @@ export interface NanoparquetImportRequest {
  * with named columns, because Parquet files always carry column names.
  */
 export function generateNanoparquetImportCode(request: NanoparquetImportRequest): RImportResult {
-	return assembleRImportCode(
-		'nanoparquet',
-		`read_parquet(${request.pathLiteral})`,
-		request.variableName,
-		request.view,
-		undefined,
-	);
+    return assembleRImportCode(
+        'nanoparquet',
+        `read_parquet(${request.pathLiteral})`,
+        request.variableName,
+        request.view,
+        undefined,
+    );
 }
 
 /**
@@ -392,50 +405,50 @@ export function generateNanoparquetImportCode(request: NanoparquetImportRequest)
  * registering them.
  */
 export function createRDataImporters(): IDataImporter[] {
-	return [
-		{
-			id: 'r.readr',
-			languageId: 'r',
-			displayName: 'R (readr)',
-			fileExtensions: ['csv', 'tsv'],
-			reservedNames: R_RESERVED_NAMES,
-			generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
-				generateReadrImportCode({
-					pathLiteral: await pathLiteralFor(request),
-					variableName: request.variableName,
-					hasHeaderRow: request.options.hasHeaderRow,
-					view: request.view,
-				}),
-		},
-		{
-			id: 'r.readxl',
-			languageId: 'r',
-			displayName: 'R (readxl)',
-			fileExtensions: ['xlsx'],
-			reservedNames: R_RESERVED_NAMES,
-			generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
-				generateReadxlImportCode({
-					pathLiteral: await pathLiteralFor(request),
-					variableName: request.variableName,
-					hasHeaderRow: request.options.hasHeaderRow,
-					sheetName: request.options.sheetName,
-					view: request.view,
-				}),
-		},
-		{
-			id: 'r.nanoparquet',
-			languageId: 'r',
-			displayName: 'R (nanoparquet)',
-			fileExtensions: ['parquet', 'parq'],
-			reservedNames: R_RESERVED_NAMES,
-			generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
-				generateNanoparquetImportCode({
-					pathLiteral: await pathLiteralFor(request),
-					variableName: request.variableName,
-					view: request.view,
-				}),
-		},
-	];
+    return [
+        {
+            id: 'r.readr',
+            languageId: 'r',
+            displayName: 'R (readr)',
+            fileExtensions: ['csv', 'tsv'],
+            reservedNames: R_RESERVED_NAMES,
+            generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
+                generateReadrImportCode({
+                    pathLiteral: await pathLiteralFor(request),
+                    variableName: request.variableName,
+                    hasHeaderRow: request.options.hasHeaderRow,
+                    view: request.view,
+                }),
+        },
+        {
+            id: 'r.readxl',
+            languageId: 'r',
+            displayName: 'R (readxl)',
+            fileExtensions: ['xlsx'],
+            reservedNames: R_RESERVED_NAMES,
+            generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
+                generateReadxlImportCode({
+                    pathLiteral: await pathLiteralFor(request),
+                    variableName: request.variableName,
+                    hasHeaderRow: request.options.hasHeaderRow,
+                    sheetName: request.options.sheetName,
+                    view: request.view,
+                }),
+        },
+        {
+            id: 'r.nanoparquet',
+            languageId: 'r',
+            displayName: 'R (nanoparquet)',
+            fileExtensions: ['parquet', 'parq'],
+            reservedNames: R_RESERVED_NAMES,
+            generateCode: async (request: IDataImportRequest): Promise<IDataImportResult> =>
+                generateNanoparquetImportCode({
+                    pathLiteral: await pathLiteralFor(request),
+                    variableName: request.variableName,
+                    view: request.view,
+                }),
+        },
+    ];
 }
 
 /**
@@ -444,23 +457,23 @@ export function createRDataImporters(): IDataImporter[] {
  * otherwise.
  */
 function pathLiteralFor(request: IDataImportRequest): string {
-	const uri = request.fileUri;
-	const filePath = vscode.workspace.getWorkspaceFolder(uri)
-		? vscode.workspace.asRelativePath(uri, false)
-		: uri.fsPath;
-	return `"${escapeRString(filePath.replace(/\\/g, '/'))}"`;
+    const uri = request.fileUri;
+    const filePath = vscode.workspace.getWorkspaceFolder(uri)
+        ? vscode.workspace.asRelativePath(uri, false)
+        : uri.fsPath;
+    return `"${escapeRString(filePath.replace(/\\/g, '/'))}"`;
 }
 
 /** Registers the readr, readxl, and nanoparquet data importers with the Data Explorer. */
 export function registerRDataImporters(api: ISupervisorFrameworkApi): vscode.Disposable {
-	const registrations: vscode.Disposable[] = [];
-	try {
-		for (const importer of createRDataImporters()) {
-			registrations.push(api.registerDataImporter(importer));
-		}
-		return vscode.Disposable.from(...registrations);
-	} catch (error) {
-		registrations.forEach(registration => registration.dispose());
-		throw error;
-	}
+    const registrations: vscode.Disposable[] = [];
+    try {
+        for (const importer of createRDataImporters()) {
+            registrations.push(api.registerDataImporter(importer));
+        }
+        return vscode.Disposable.from(...registrations);
+    } catch (error) {
+        registrations.forEach((registration) => registration.dispose());
+        throw error;
+    }
 }

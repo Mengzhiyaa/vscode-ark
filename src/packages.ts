@@ -11,10 +11,7 @@ import type {
 import { resolveRRepositoryUrl } from './packageRepository';
 import { requestPackageRepository } from './packageRepositoryRequest';
 import type { PersistedRMetadataExtra } from './runtime/r-installation';
-import {
-    RuntimeCodeExecutionModeValue,
-    RuntimeErrorBehaviorValue,
-} from './rExecution';
+import { RuntimeCodeExecutionModeValue, RuntimeErrorBehaviorValue } from './rExecution';
 
 interface RPackageInstallation {
     packageName: string;
@@ -34,7 +31,7 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
         private readonly _session: ILanguageRuntimeSession,
         private readonly _services: ILanguageContributionServices,
     ) {
-        this._runtimeSubscription = _session.onDidChangeRuntimeState?.(state => {
+        this._runtimeSubscription = _session.onDidChangeRuntimeState?.((state) => {
             if (['starting', 'restarting', 'exited'].includes(String(state))) {
                 this._isRenvProject = undefined;
                 this._renvProbe = undefined;
@@ -51,23 +48,28 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
     async getPackages(token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]> {
         this._throwIfCancellationRequested(token);
         const method = await this._getPackageMethod();
-        const result = await this._callMethod<LanguageRuntimePackage[] | null>(
-            'pkg_list',
-            token,
-            method,
-        ) ?? [];
+        const result = (await this._callMethod<LanguageRuntimePackage[] | null>('pkg_list', token, method)) ?? [];
         result.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
         return result;
     }
 
-    async getPackageDetail(name: string, token?: vscode.CancellationToken): Promise<Partial<LanguageRuntimePackage> | undefined> {
+    async getPackageDetail(
+        name: string,
+        token?: vscode.CancellationToken,
+    ): Promise<Partial<LanguageRuntimePackage> | undefined> {
         this._throwIfCancellationRequested(token);
-        if (!name.trim()) { return undefined; }
+        if (!name.trim()) {
+            return undefined;
+        }
         this._validatePackageName(name);
         const detail = await this._callMethod<(Partial<LanguageRuntimePackage> & { sourceRepository?: string }) | null>(
-            'pkg_detail', token, name,
+            'pkg_detail',
+            token,
+            name,
         );
-        if (!detail) { return undefined; }
+        if (!detail) {
+            return undefined;
+        }
         return {
             ...detail,
             ...(detail.sourceRepository && !detail.source ? { source: detail.sourceRepository } : {}),
@@ -76,10 +78,15 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
 
     async packageRepositoryUrl(token?: vscode.CancellationToken): Promise<string | undefined> {
         this._throwIfCancellationRequested(token);
-        return resolveRRepositoryUrl(this._session.runtimeMetadata.extraRuntimeData as PersistedRMetadataExtra | undefined);
+        return resolveRRepositoryUrl(
+            this._session.runtimeMetadata.extraRuntimeData as PersistedRMetadataExtra | undefined,
+        );
     }
 
-    repositoryRequest(request: PackageRepositoryRequest, token?: vscode.CancellationToken): Promise<PackageRepositoryResponse> {
+    repositoryRequest(
+        request: PackageRepositoryRequest,
+        token?: vscode.CancellationToken,
+    ): Promise<PackageRepositoryResponse> {
         return requestPackageRepository(request, token);
     }
 
@@ -112,13 +119,13 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
             const pkgVector = this._formatRVector(this._toPackageSpecStrings(packages));
             code = `renv::install(${pkgVector}, prompt = FALSE)`;
         } else {
-            const installingPak = packages.some(pkg => pkg.name === 'pak');
+            const installingPak = packages.some((pkg) => pkg.name === 'pak');
             const method = await this._resolveMethod(!installingPak);
             if (method === 'pak') {
                 const pkgVector = this._formatRVector(this._toPackageSpecStrings(packages));
                 code = `pak::pkg_install(${pkgVector}, ask = FALSE)`;
             } else {
-                const pkgVector = this._formatRVector(packages.map(pkg => pkg.name));
+                const pkgVector = this._formatRVector(packages.map((pkg) => pkg.name));
                 code = `install.packages(${pkgVector})`;
             }
         }
@@ -142,16 +149,14 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
             code = `renv::remove(${pkgVector})`;
         } else {
             const method = await this._resolveMethod(false);
-            code = method === 'pak'
-                ? `pak::pkg_remove(${pkgVector})`
-                : `remove.packages(${pkgVector})`;
+            code = method === 'pak' ? `pak::pkg_remove(${pkgVector})` : `remove.packages(${pkgVector})`;
         }
 
         await this._execute(code, token);
 
         try {
             const unloadCode = packageNames
-                .map(pkg => `try(unloadNamespace(${JSON.stringify(pkg)}), silent = TRUE)`)
+                .map((pkg) => `try(unloadNamespace(${JSON.stringify(pkg)}), silent = TRUE)`)
                 .join('; ');
             await this._executeSilently(unloadCode);
         } catch {
@@ -178,7 +183,7 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
                 const pkgVector = this._formatRVector(this._toPackageSpecStrings(packages));
                 code = `pak::pkg_install(${pkgVector}, ask = FALSE)`;
             } else {
-                const pkgVector = this._formatRVector(packages.map(pkg => pkg.name));
+                const pkgVector = this._formatRVector(packages.map((pkg) => pkg.name));
                 code = `install.packages(${pkgVector})`;
             }
         }
@@ -202,7 +207,7 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
         if (method === 'pak') {
             const outdated = await this._getOutdatedPackages(token);
             if (outdated.length > 0) {
-                const pkgVector = this._formatRVector(outdated.map(pkg => pkg.name));
+                const pkgVector = this._formatRVector(outdated.map((pkg) => pkg.name));
                 await this._execute(`pak::pkg_install(${pkgVector}, ask = FALSE)`, token);
             }
         } else {
@@ -216,22 +221,13 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
     async searchPackages(query: string, token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]> {
         this._throwIfCancellationRequested(token);
         const method = await this._resolveMethod(false);
-        return await this._callMethod<LanguageRuntimePackage[] | null>(
-            'pkg_search',
-            token,
-            query,
-            method,
-        ) ?? [];
+        return (await this._callMethod<LanguageRuntimePackage[] | null>('pkg_search', token, query, method)) ?? [];
     }
 
     async searchPackageVersions(name: string, token?: vscode.CancellationToken): Promise<string[]> {
         this._throwIfCancellationRequested(token);
         this._validatePackageName(name);
-        return await this._callMethod<string[] | null>(
-            'pkg_search_versions',
-            token,
-            name,
-        ) ?? [];
+        return (await this._callMethod<string[] | null>('pkg_search_versions', token, name)) ?? [];
     }
 
     private async _getOutdatedVersions(token?: vscode.CancellationToken): Promise<Map<string, string>> {
@@ -252,10 +248,9 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
     private async _getOutdatedPackages(
         token?: vscode.CancellationToken,
     ): Promise<Array<{ name: string; latestVersion: string }>> {
-        return await this._callMethod<Array<{ name: string; latestVersion: string }> | null>(
-            'pkg_outdated',
-            token,
-        ) ?? [];
+        return (
+            (await this._callMethod<Array<{ name: string; latestVersion: string }> | null>('pkg_outdated', token)) ?? []
+        );
     }
 
     private async _detectPak(): Promise<boolean> {
@@ -269,18 +264,28 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
     }
 
     private async _detectRenv(): Promise<boolean> {
-        if (this._isRenvProject !== undefined) { return this._isRenvProject; }
-        if (this._renvProbe) { return this._renvProbe; }
+        if (this._isRenvProject !== undefined) {
+            return this._isRenvProject;
+        }
+        if (this._renvProbe) {
+            return this._renvProbe;
+        }
         const generation = this._renvGeneration;
-        const probe: Promise<boolean> = this._session.evaluate(
-            'if (requireNamespace("renv", quietly = TRUE)) !is.null(renv::project()) else FALSE',
-        ).then(result => {
-            const value = result.result === true;
-            if (generation === this._renvGeneration) { this._isRenvProject = value; }
-            return value;
-        }).catch(() => false).finally(() => {
-            if (this._renvProbe === probe) { this._renvProbe = undefined; }
-        });
+        const probe: Promise<boolean> = this._session
+            .evaluate('if (requireNamespace("renv", quietly = TRUE)) !is.null(renv::project()) else FALSE')
+            .then((result) => {
+                const value = result.result === true;
+                if (generation === this._renvGeneration) {
+                    this._isRenvProject = value;
+                }
+                return value;
+            })
+            .catch(() => false)
+            .finally(() => {
+                if (this._renvProbe === probe) {
+                    this._renvProbe = undefined;
+                }
+            });
         this._renvProbe = probe;
         return probe;
     }
@@ -303,21 +308,21 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
             if (!vscode.workspace.getConfiguration('packages.r').get<boolean>('renvAutoSnapshot', true)) {
                 return;
             }
-            void this._execute('renv::snapshot(prompt = FALSE)').catch(error => {
+            void this._execute('renv::snapshot(prompt = FALSE)').catch((error) => {
                 this._services.logChannel.warn(`[R Packages] Failed to update renv.lock: ${error}`);
                 void vscode.window.showWarningMessage(
                     'Failed to update the renv lockfile with renv::snapshot(). Your renv.lock file may be out of date.',
                 );
             });
         } else {
-            void this._maybeRecommendPak().catch(error => {
+            void this._maybeRecommendPak().catch((error) => {
                 this._services.logChannel.warn(`[R Packages] Failed to recommend or install pak: ${error}`);
             });
         }
     }
 
     private async _maybeRecommendPak(): Promise<void> {
-        if (this._pakRecommendationShown || this._getConfiguredInstaller() !== 'auto' || await this._detectPak()) {
+        if (this._pakRecommendationShown || this._getConfiguredInstaller() !== 'auto' || (await this._detectPak())) {
             return;
         }
         // Recheck after the probe so concurrent operations cannot show two prompts.
@@ -371,16 +376,18 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
 
     private _validatePackageName(name: string): void {
         if (!/^[a-zA-Z]([a-zA-Z0-9.]*[a-zA-Z0-9])?$/.test(name)) {
-            throw new Error(`Invalid R package name: "${name}". Package names must start with a letter, contain only letters, numbers, and periods, and cannot end with a period.`);
+            throw new Error(
+                `Invalid R package name: "${name}". Package names must start with a letter, contain only letters, numbers, and periods, and cannot end with a period.`,
+            );
         }
     }
 
     private _toPackageSpecStrings(packages: PackageSpec[]): string[] {
-        return packages.map(pkg => pkg.version ? `${pkg.name}@${pkg.version}` : pkg.name);
+        return packages.map((pkg) => (pkg.version ? `${pkg.name}@${pkg.version}` : pkg.name));
     }
 
     private _formatRVector(items: string[]): string {
-        return `c(${items.map(item => JSON.stringify(item)).join(', ')})`;
+        return `c(${items.map((item) => JSON.stringify(item)).join(', ')})`;
     }
 
     private async _execute(code: string, token?: vscode.CancellationToken): Promise<void> {
@@ -435,24 +442,22 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
             };
 
             const cancellationDisposable = token.onCancellationRequested(() => {
-                void this._services.runtimeSessionService.interruptSession(this._session.sessionId)
-                    .catch(error => {
-                        this._services.logChannel.warn(`[R Packages] Failed to interrupt cancelled method ${method}: ${error}`);
-                    });
+                void this._services.runtimeSessionService.interruptSession(this._session.sessionId).catch((error) => {
+                    this._services.logChannel.warn(
+                        `[R Packages] Failed to interrupt cancelled method ${method}: ${error}`,
+                    );
+                });
                 finish(new vscode.CancellationError());
             });
 
             resultPromise.then(
-                result => finish(undefined, result),
-                error => finish(error),
+                (result) => finish(undefined, result),
+                (error) => finish(error),
             );
         });
     }
 
-    private async _packageVersion(
-        pkgName: string,
-        minimumVersion?: string,
-    ): Promise<RPackageInstallation | null> {
+    private async _packageVersion(pkgName: string, minimumVersion?: string): Promise<RPackageInstallation | null> {
         const pkg = await this._callMethod<{ version: string | null; compatible: boolean }>(
             'packageVersion',
             undefined,

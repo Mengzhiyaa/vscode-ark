@@ -55,6 +55,8 @@
     "test:prepare": "npm run compile-tests && npm run build",
     "test": "npm run test:prepare && node scripts/run-vscode-tests.mjs --label all",
     "test:unit:ext": "npm run test:prepare && node scripts/run-vscode-tests.mjs --label unit",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
     "lint": "eslint src",
     "vsce:package": "vsce package"
   },
@@ -687,6 +689,7 @@
     "esbuild": "^0.25.0",
     "eslint": "^10.1.0",
     "ovsx": "^0.10.9",
+    "oxfmt": "0.76.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.1"

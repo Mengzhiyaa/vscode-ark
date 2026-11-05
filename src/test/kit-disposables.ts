@@ -24,9 +24,7 @@ export async function disposeAll(disposables: vscode.Disposable[]) {
 /**
  * Runs a closure with a disposables array, ensuring all disposables are disposed in reverse order after execution.
  */
-export async function withDisposables<T>(
-    fn: (disposables: vscode.Disposable[]) => Promise<T> | T
-): Promise<T> {
+export async function withDisposables<T>(fn: (disposables: vscode.Disposable[]) => Promise<T> | T): Promise<T> {
     const disposables: vscode.Disposable[] = [];
     try {
         return await fn(disposables);

@@ -24,9 +24,7 @@ export const RuntimeErrorBehaviorValue = {
     Continue: 'continue' as RuntimeErrorBehavior,
 } as const;
 
-export function getActiveRSession(
-    services: ILanguageContributionServices,
-): ILanguageRuntimeSession | undefined {
+export function getActiveRSession(services: ILanguageContributionServices): ILanguageRuntimeSession | undefined {
     const foreground = services.runtimeSessionService.foregroundSession;
     if (foreground?.runtimeMetadata.languageId === R_LANGUAGE_ID && READY_STATES.has(foreground.state)) {
         return foreground;
@@ -37,7 +35,7 @@ export function getActiveRSession(
         return consoleSession;
     }
 
-    return services.runtimeSessionService.activeSessions.find(session => {
+    return services.runtimeSessionService.activeSessions.find((session) => {
         return session.runtimeMetadata.languageId === R_LANGUAGE_ID && READY_STATES.has(session.state);
     });
 }
@@ -87,7 +85,10 @@ export async function executeRCode(
     let finished!: () => void;
     let failed!: (error: Error) => void;
     const completion = options.waitForCompletion
-        ? new Promise<void>((resolve, reject) => { finished = resolve; failed = reject; })
+        ? new Promise<void>((resolve, reject) => {
+              finished = resolve;
+              failed = reject;
+          })
         : undefined;
     const args: Parameters<typeof services.positronConsoleService.executeCode> = [
         R_LANGUAGE_ID,
@@ -102,9 +103,13 @@ export async function executeRCode(
         options.fileUri,
         options.executionMetadata,
     ];
-    if (completion) { args.push({ onFinished: finished, onFailed: failed }); }
+    if (completion) {
+        args.push({ onFinished: finished, onFailed: failed });
+    }
     const submission = services.positronConsoleService.executeCode(...args);
-    if (!completion) { return submission; }
+    if (!completion) {
+        return submission;
+    }
     const [acceptedSessionId] = await Promise.all([submission, completion]);
     return acceptedSessionId;
 }

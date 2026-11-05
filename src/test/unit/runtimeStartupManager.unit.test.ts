@@ -38,18 +38,42 @@ function makeContext(): vscode.ExtensionContext {
 
 function makeLogChannel(): vscode.LogOutputChannel {
     return {
-        trace() { return; },
-        debug() { return; },
-        info() { return; },
-        warn() { return; },
-        error() { return; },
-        append() { return; },
-        appendLine() { return; },
-        replace() { return; },
-        clear() { return; },
-        show() { return; },
-        hide() { return; },
-        dispose() { return; },
+        trace() {
+            return;
+        },
+        debug() {
+            return;
+        },
+        info() {
+            return;
+        },
+        warn() {
+            return;
+        },
+        error() {
+            return;
+        },
+        append() {
+            return;
+        },
+        appendLine() {
+            return;
+        },
+        replace() {
+            return;
+        },
+        clear() {
+            return;
+        },
+        show() {
+            return;
+        },
+        hide() {
+            return;
+        },
+        dispose() {
+            return;
+        },
         name: 'test',
         logLevel: vscode.LogLevel.Info,
         onDidChangeLogLevel: (() => new vscode.Disposable(() => {})) as vscode.Event<vscode.LogLevel>,
@@ -115,17 +139,18 @@ function makeRuntimeProvider(
 
 suite('[Unit] RRuntimeStartupManager', () => {
     test('registers discovered runtimes in the shared runtime cache', async () => {
-        const installations = [
-            makeInstallation('/usr/bin/R'),
-            makeInstallation('/opt/R/bin/R'),
-        ];
+        const installations = [makeInstallation('/usr/bin/R'), makeInstallation('/opt/R/bin/R')];
         const registerCalls: Array<{
             languageId: string;
             installation: RInstallation;
             metadata: LanguageRuntimeMetadata;
         }> = [];
         const sharedRuntimeManager = {
-            registerDiscoveredRuntime: (languageId: string, installation: RInstallation, metadata: LanguageRuntimeMetadata) => {
+            registerDiscoveredRuntime: (
+                languageId: string,
+                installation: RInstallation,
+                metadata: LanguageRuntimeMetadata,
+            ) => {
                 registerCalls.push({ languageId, installation, metadata });
                 return true;
             },
@@ -182,7 +207,11 @@ suite('[Unit] RRuntimeStartupManager', () => {
             metadata: LanguageRuntimeMetadata;
         }> = [];
         const sharedRuntimeManager = {
-            registerDiscoveredRuntime: (languageId: string, runtimeInstallation: RInstallation, metadata: LanguageRuntimeMetadata) => {
+            registerDiscoveredRuntime: (
+                languageId: string,
+                runtimeInstallation: RInstallation,
+                metadata: LanguageRuntimeMetadata,
+            ) => {
                 registerCalls.push({ languageId, installation: runtimeInstallation, metadata });
                 return true;
             },

@@ -15,18 +15,42 @@ import { ReasonDiscovered, RInstallation } from '../../runtime/r-installation';
 
 function makeLogChannel(): vscode.LogOutputChannel {
     return {
-        trace() { return; },
-        debug() { return; },
-        info() { return; },
-        warn() { return; },
-        error() { return; },
-        append() { return; },
-        appendLine() { return; },
-        replace() { return; },
-        clear() { return; },
-        show() { return; },
-        hide() { return; },
-        dispose() { return; },
+        trace() {
+            return;
+        },
+        debug() {
+            return;
+        },
+        info() {
+            return;
+        },
+        warn() {
+            return;
+        },
+        error() {
+            return;
+        },
+        append() {
+            return;
+        },
+        appendLine() {
+            return;
+        },
+        replace() {
+            return;
+        },
+        clear() {
+            return;
+        },
+        show() {
+            return;
+        },
+        hide() {
+            return;
+        },
+        dispose() {
+            return;
+        },
         name: 'test',
         logLevel: vscode.LogLevel.Info,
         onDidChangeLogLevel: (() => new vscode.Disposable(() => {})) as vscode.Event<vscode.LogLevel>,
@@ -35,18 +59,19 @@ function makeLogChannel(): vscode.LogOutputChannel {
 
 function stubArkConfiguration(values: Record<string, unknown> = {}): () => void {
     const originalGetConfiguration = vscode.workspace.getConfiguration.bind(vscode.workspace);
-    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
-        ((section?: string) => {
-            if (section !== 'ark') {
-                return originalGetConfiguration(section);
-            }
+    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration = ((
+        section?: string,
+    ) => {
+        if (section !== 'ark') {
+            return originalGetConfiguration(section);
+        }
 
-            return {
-                get: <T>(key: string, defaultValue?: T) => {
-                    return (key in values ? values[key] : defaultValue) as T;
-                },
-            } as vscode.WorkspaceConfiguration;
-        }) as typeof vscode.workspace.getConfiguration;
+        return {
+            get: <T>(key: string, defaultValue?: T) => {
+                return (key in values ? values[key] : defaultValue) as T;
+            },
+        } as vscode.WorkspaceConfiguration;
+    }) as typeof vscode.workspace.getConfiguration;
 
     return () => {
         (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
@@ -70,17 +95,20 @@ suite('[Unit] provider discovery', () => {
         restoreConfiguration = undefined;
         (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder =
             originalHasNativeRFinder;
-        (providerRetModule as { getBestRetInstallation: typeof providerRetModule.getBestRetInstallation }).getBestRetInstallation =
-            originalGetBestRetInstallation;
-        (providerRetModule as { discoverRetInstallations: typeof providerRetModule.discoverRetInstallations }).discoverRetInstallations =
-            originalDiscoverRetInstallations;
-        (rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }).probeRInstallation =
-            originalProbeRInstallation;
+        (
+            providerRetModule as { getBestRetInstallation: typeof providerRetModule.getBestRetInstallation }
+        ).getBestRetInstallation = originalGetBestRetInstallation;
+        (
+            providerRetModule as { discoverRetInstallations: typeof providerRetModule.discoverRetInstallations }
+        ).discoverRetInstallations = originalDiscoverRetInstallations;
+        (
+            rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }
+        ).probeRInstallation = originalProbeRInstallation;
     });
 
     test('does not fall back to legacy TypeScript discovery when RET is unavailable', async () => {
-        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder =
-            (() => false) as typeof providerRetModule.hasNativeRFinder;
+        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder = (() =>
+            false) as typeof providerRetModule.hasNativeRFinder;
 
         const installation = await getBestRInstallation(makeLogChannel());
         const discovered = await discoverRInstallations(makeLogChannel());
@@ -98,21 +126,26 @@ suite('[Unit] provider discovery', () => {
             source: 'system',
         });
 
-        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder =
-            (() => true) as typeof providerRetModule.hasNativeRFinder;
-        (providerRetModule as { getBestRetInstallation: typeof providerRetModule.getBestRetInstallation }).getBestRetInstallation =
-            (async () => retInstallation) as typeof providerRetModule.getBestRetInstallation;
-        (providerRetModule as { discoverRetInstallations: typeof providerRetModule.discoverRetInstallations }).discoverRetInstallations =
-            (async function* () {
-                yield retInstallation;
-            }) as typeof providerRetModule.discoverRetInstallations;
+        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder = (() =>
+            true) as typeof providerRetModule.hasNativeRFinder;
+        (
+            providerRetModule as { getBestRetInstallation: typeof providerRetModule.getBestRetInstallation }
+        ).getBestRetInstallation = (async () => retInstallation) as typeof providerRetModule.getBestRetInstallation;
+        (
+            providerRetModule as { discoverRetInstallations: typeof providerRetModule.discoverRetInstallations }
+        ).discoverRetInstallations = async function* () {
+            yield retInstallation;
+        } as typeof providerRetModule.discoverRetInstallations;
 
         const installation = await getBestRInstallation(makeLogChannel());
         const discovered = await discoverRInstallations(makeLogChannel());
 
         assert.strictEqual(installation?.binpath, '/opt/R/4.4.1/bin/R');
         assert.strictEqual(installation?.current, true);
-        assert.deepStrictEqual(discovered.map(item => item.binpath), ['/opt/R/4.4.1/bin/R']);
+        assert.deepStrictEqual(
+            discovered.map((item) => item.binpath),
+            ['/opt/R/4.4.1/bin/R'],
+        );
     });
 
     test('ignores configured R paths that are below the minimum supported version', async () => {
@@ -129,10 +162,11 @@ suite('[Unit] provider discovery', () => {
             source: 'configured',
         });
 
-        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder =
-            (() => false) as typeof providerRetModule.hasNativeRFinder;
-        (rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }).probeRInstallation =
-            (async () => unsupportedInstallation) as typeof rInstallationModule.probeRInstallation;
+        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder = (() =>
+            false) as typeof providerRetModule.hasNativeRFinder;
+        (
+            rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }
+        ).probeRInstallation = (async () => unsupportedInstallation) as typeof rInstallationModule.probeRInstallation;
 
         const installation = await getBestRInstallation(makeLogChannel());
         const discovered = await discoverRInstallations(makeLogChannel());

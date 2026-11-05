@@ -10,21 +10,17 @@ import { RCommandIds } from '../../rCommandIds';
 export function registerHelpActions(
     languageId: string,
     languageName: string,
-    services: ILanguageContributionServices
+    services: ILanguageContributionServices,
 ): vscode.Disposable[] {
     const disposables: vscode.Disposable[] = [];
-    const {
-        positronHelpService,
-        logChannel,
-        runtimeSessionService,
-    } = services;
+    const { positronHelpService, logChannel, runtimeSessionService } = services;
 
     disposables.push(
         vscode.commands.registerCommand(RCommandIds.helpShowHelpAtCursor, async () => {
             const editor = vscode.window.activeTextEditor;
             if (!editor) {
                 vscode.window.showInformationMessage(
-                    'No help is available here. Place the cursor on the item you want help with.'
+                    'No help is available here. Place the cursor on the item you want help with.',
                 );
                 return;
             }
@@ -33,14 +29,16 @@ export function registerHelpActions(
             const document = editor.document;
             if (document.languageId !== languageId) {
                 vscode.window.showInformationMessage(
-                    `No ${languageName} help is available here. Place the cursor on the item you want help with.`
+                    `No ${languageName} help is available here. Place the cursor on the item you want help with.`,
                 );
                 return;
             }
 
             const session = runtimeSessionService.getConsoleSessionForLanguage(languageId);
             if (!session || session.runtimeMetadata.languageId !== languageId) {
-                vscode.window.showInformationMessage(`No active ${languageName} session. Start a session to view help.`);
+                vscode.window.showInformationMessage(
+                    `No active ${languageName} session. Start a session to view help.`,
+                );
                 return;
             }
 
@@ -55,11 +53,7 @@ export function registerHelpActions(
                 const tokenSource = new vscode.CancellationTokenSource();
                 let topic: string | null | undefined;
                 try {
-                    topic = await provider.provideHelpTopic(
-                        document,
-                        position,
-                        tokenSource.token
-                    );
+                    topic = await provider.provideHelpTopic(document, position, tokenSource.token);
                 } finally {
                     tokenSource.dispose();
                 }
@@ -76,14 +70,16 @@ export function registerHelpActions(
                 logChannel.warn(`[HelpActions] Failed to show help: ${error}`);
                 vscode.window.showWarningMessage(`An error occurred while looking up help: ${error?.message ?? error}`);
             }
-        })
+        }),
     );
 
     disposables.push(
         vscode.commands.registerCommand(RCommandIds.helpLookupHelpTopic, async () => {
             const session = runtimeSessionService.getConsoleSessionForLanguage(languageId);
             if (!session || session.runtimeMetadata.languageId !== languageId) {
-                vscode.window.showInformationMessage(`No active ${languageName} session. Start a session to view help.`);
+                vscode.window.showInformationMessage(
+                    `No active ${languageName} session. Start a session to view help.`,
+                );
                 return;
             }
 
@@ -96,7 +92,7 @@ export function registerHelpActions(
                         return 'No help topic provided.';
                     }
                     return undefined;
-                }
+                },
             });
 
             if (!topic) {
@@ -112,13 +108,13 @@ export function registerHelpActions(
                 logChannel.warn(`[HelpActions] Failed to look up help: ${error}`);
                 vscode.window.showWarningMessage(`Error finding help on '${topic}': ${error?.message ?? error}`);
             }
-        })
+        }),
     );
 
     disposables.push(
         vscode.commands.registerCommand(RCommandIds.helpShowWelcome, () => {
             positronHelpService.showWelcomePage();
-        })
+        }),
     );
 
     return disposables;

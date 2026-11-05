@@ -5,9 +5,7 @@ import * as path from 'path';
 export const EXTENSION_ROOT_DIR = path.join(__dirname, '..');
 
 // Read the package.json file.
-const packageJson = JSON.parse(
-    fs.readFileSync(path.join(EXTENSION_ROOT_DIR, 'package.json'), 'utf8'),
-) as {
+const packageJson = JSON.parse(fs.readFileSync(path.join(EXTENSION_ROOT_DIR, 'package.json'), 'utf8')) as {
     positron?: {
         minimumRVersion?: string;
     };

@@ -1,7 +1,5 @@
 import * as vscode from 'vscode';
-import type {
-    ISupervisorFrameworkApi,
-} from './types/supervisor-api';
+import type { ISupervisorFrameworkApi } from './types/supervisor-api';
 import { registerArkDebugAdapterFactory } from './debugger';
 import { RLanguageContribution } from './rLanguageContribution';
 import { disposeLspOutputChannel } from './runtime/lsp';
@@ -11,13 +9,15 @@ import { registerRDataImporters } from './data-import';
 const SUPERVISOR_EXTENSION_ID = 'mengzhiya.vscode-supervisor';
 
 function ensureCompatibleSupervisorApi(api: ISupervisorFrameworkApi): void {
-    if (api.apiVersion !== 2 ||
+    if (
+        api.apiVersion !== 2 ||
         api.protocolVersion?.major !== 2 ||
         !api.capabilities?.includes('languageCapabilityRegistry') ||
-        typeof api.languages?.forExtension !== 'function') {
+        typeof api.languages?.forExtension !== 'function'
+    ) {
         throw new Error(
             `Extension '${SUPERVISOR_EXTENSION_ID}' does not expose the required Supervisor Language API. ` +
-            'Update vscode-supervisor and retry.',
+                'Update vscode-supervisor and retry.',
         );
     }
 }
@@ -36,9 +36,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push(logChannel);
     context.subscriptions.push(new vscode.Disposable(disposeLspOutputChannel));
     logChannel.info(`Log level: ${vscode.LogLevel[logChannel.logLevel]}`);
-    context.subscriptions.push(logChannel.onDidChangeLogLevel((level) => {
-        logChannel.info(`Log level changed to: ${vscode.LogLevel[level]}`);
-    }));
+    context.subscriptions.push(
+        logChannel.onDidChangeLogLevel((level) => {
+            logChannel.info(`Log level changed to: ${vscode.LogLevel[level]}`);
+        }),
+    );
     context.subscriptions.push(registerArkDebugAdapterFactory());
 
     const contribution = new RLanguageContribution(context, api, logChannel);

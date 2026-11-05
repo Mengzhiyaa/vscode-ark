@@ -33,13 +33,10 @@ const R_AD_HOC_BINARIES: readonly string[] = [
     '/opt/homebrew/bin/R',
 ];
 
-const NON_CACHEABLE_REASONS: ReadonlySet<ReasonDiscovered> = new Set([
-    ReasonDiscovered.PIXI,
-    ReasonDiscovered.MODULE,
-]);
+const NON_CACHEABLE_REASONS: ReadonlySet<ReasonDiscovered> = new Set([ReasonDiscovered.PIXI, ReasonDiscovered.MODULE]);
 
 const SYSTEM_REASONS: ReadonlySet<ReasonDiscovered> = new Set(
-    Object.values(ReasonDiscovered).filter(reason => !NON_CACHEABLE_REASONS.has(reason)),
+    Object.values(ReasonDiscovered).filter((reason) => !NON_CACHEABLE_REASONS.has(reason)),
 );
 
 function rHeadquarters(): string[] {
@@ -60,7 +57,7 @@ function rHeadquarters(): string[] {
             if (programFiles.size === 0) {
                 programFiles.add('C:\\Program Files');
             }
-            const roots = [...programFiles].flatMap(base => [
+            const roots = [...programFiles].flatMap((base) => [
                 path.join(base, 'R'),
                 ...(process.arch === 'arm64' ? [path.join(base, 'R-aarch64')] : []),
             ]);
@@ -82,7 +79,7 @@ function rCurrentSymlinks(headquarters: readonly string[]): string[] {
         return [];
     }
     const currentName = process.platform === 'darwin' ? 'Current' : 'current';
-    return headquarters.map(root => path.join(root, currentName));
+    return headquarters.map((root) => path.join(root, currentName));
 }
 
 export function computeRootSignatureEntries(candidates: readonly string[]): RuntimeRootEntry[] {
@@ -147,15 +144,15 @@ export function isRRuntimeCacheable(installation: RInstallation): boolean {
     ) {
         return false;
     }
-    if (installation.reasonDiscovered.some(reason => NON_CACHEABLE_REASONS.has(reason))) {
+    if (installation.reasonDiscovered.some((reason) => NON_CACHEABLE_REASONS.has(reason))) {
         return false;
     }
-    if (!installation.reasonDiscovered.some(reason => SYSTEM_REASONS.has(reason))) {
+    if (!installation.reasonDiscovered.some((reason) => SYSTEM_REASONS.has(reason))) {
         return false;
     }
 
     const runtimePath = normalizePathForComparison(installation.binpath);
-    return !(vscode.workspace.workspaceFolders ?? []).some(folder => {
+    return !(vscode.workspace.workspaceFolders ?? []).some((folder) => {
         const workspacePath = normalizePathForComparison(folder.uri.fsPath);
         const relative = path.relative(workspacePath, runtimePath);
         return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
@@ -187,9 +184,7 @@ interface RInstallationQuickPickItem extends vscode.QuickPickItem {
     action?: 'browse';
 }
 
-export async function discoverRInstallations(
-    log: vscode.LogOutputChannel,
-): Promise<RInstallation[]> {
+export async function discoverRInstallations(log: vscode.LogOutputChannel): Promise<RInstallation[]> {
     const installations: RInstallation[] = [];
 
     for await (const installation of discoverInstallations(log)) {
@@ -208,15 +203,11 @@ export async function discoverRInstallations(
     return installations;
 }
 
-export async function* rRuntimeDiscoverer(
-    log: vscode.LogOutputChannel,
-): AsyncGenerator<RInstallation> {
+export async function* rRuntimeDiscoverer(log: vscode.LogOutputChannel): AsyncGenerator<RInstallation> {
     yield* discoverInstallations(log);
 }
 
-export async function getBestRInstallation(
-    log: vscode.LogOutputChannel,
-): Promise<RInstallation | undefined> {
+export async function getBestRInstallation(log: vscode.LogOutputChannel): Promise<RInstallation | undefined> {
     const configuredInstallation = await getConfiguredInstallation(log);
     if (configuredInstallation) {
         configuredInstallation.current = true;
@@ -265,16 +256,14 @@ export async function promptForRPath(
         return installations[0];
     }
 
-    const items: RInstallationQuickPickItem[] = installations.map(installation => {
+    const items: RInstallationQuickPickItem[] = installations.map((installation) => {
         const label = formatRuntimeName(installation);
         return {
             label,
             iconPath: getRQuickPickIconPath(),
             description: getSourceLabel(installation),
             detail: installation.binpath,
-            picked: preselectBinPath
-                ? installation.binpath === preselectBinPath
-                : installation.current,
+            picked: preselectBinPath ? installation.binpath === preselectBinPath : installation.current,
             installation,
         };
     });
@@ -321,9 +310,7 @@ function getRQuickPickIconPath(): vscode.IconPath | undefined {
     return vscode.Uri.joinPath(extension.extensionUri, 'images', 'Rlogo.svg');
 }
 
-async function* discoverInstallations(
-    log: vscode.LogOutputChannel,
-): AsyncGenerator<RInstallation> {
+async function* discoverInstallations(log: vscode.LogOutputChannel): AsyncGenerator<RInstallation> {
     const yieldedPaths = new Set<string>();
     let hasCurrent = false;
 
@@ -342,7 +329,9 @@ async function* discoverInstallations(
 
             for await (const installation of discoverRetInstallations(log)) {
                 if (!installation.usable) {
-                    log.info(`Filtering out ${installation.binpath}, reason: ${friendlyReason(installation.reasonRejected)}`);
+                    log.info(
+                        `Filtering out ${installation.binpath}, reason: ${friendlyReason(installation.reasonRejected)}`,
+                    );
                     continue;
                 }
 
@@ -372,10 +361,7 @@ async function* discoverInstallations(
     }
 }
 
-function shouldYieldInstallation(
-    installation: RInstallation,
-    yieldedPaths: Set<string>,
-): boolean {
+function shouldYieldInstallation(installation: RInstallation, yieldedPaths: Set<string>): boolean {
     const normalizedPath = canonicalizeBinaryPath(installation.binpath);
     if (yieldedPaths.has(normalizedPath)) {
         return false;
@@ -395,9 +381,7 @@ function sortInstallations(installations: RInstallation[]): void {
     });
 }
 
-async function getConfiguredInstallation(
-    log: vscode.LogOutputChannel,
-): Promise<RInstallation | undefined> {
+async function getConfiguredInstallation(log: vscode.LogOutputChannel): Promise<RInstallation | undefined> {
     const configuredPath = vscode.workspace.getConfiguration('ark').get<string>('r.path');
     log.debug(`Configured ark.r.path: ${configuredPath || '(not set)'}`);
 
@@ -406,22 +390,22 @@ async function getConfiguredInstallation(
     }
 
     if (!fs.existsSync(configuredPath)) {
-        log.warn(`Configured R path does not exist: ${configuredPath}. This may be a path from another machine synced via Settings Sync. Consider setting ark.r.path in workspace settings instead.`);
+        log.warn(
+            `Configured R path does not exist: ${configuredPath}. This may be a path from another machine synced via Settings Sync. Consider setting ark.r.path in workspace settings instead.`,
+        );
         return undefined;
     }
 
-    const installation = await probeRInstallation(
-        configuredPath,
-        log,
-        [ReasonDiscovered.userSetting],
-    );
+    const installation = await probeRInstallation(configuredPath, log, [ReasonDiscovered.userSetting]);
     if (!installation) {
         log.warn(`Configured R path is not a valid R installation: ${configuredPath}`);
         return undefined;
     }
 
     if (!installation.usable) {
-        log.warn(`Configured R path is not usable: ${configuredPath}. Reason: ${friendlyReason(installation.reasonRejected)}`);
+        log.warn(
+            `Configured R path is not usable: ${configuredPath}. Reason: ${friendlyReason(installation.reasonRejected)}`,
+        );
         return undefined;
     }
 
@@ -541,11 +525,7 @@ async function selectRBinaryFromDialog(
     const rPath = files[0].fsPath;
     log.info(`User selected R path: ${rPath}`);
 
-    const installation = await probeRInstallation(
-        rPath,
-        log,
-        [ReasonDiscovered.userSetting],
-    );
+    const installation = await probeRInstallation(rPath, log, [ReasonDiscovered.userSetting]);
     if (!installation) {
         vscode.window.showErrorMessage(`Selected file is not a valid R installation: ${rPath}`);
         return undefined;
@@ -567,10 +547,7 @@ async function selectRBinaryFromDialog(
     return installation;
 }
 
-async function persistRPath(
-    rPath: string,
-    log: vscode.LogOutputChannel,
-): Promise<void> {
+async function persistRPath(rPath: string, log: vscode.LogOutputChannel): Promise<void> {
     const config = vscode.workspace.getConfiguration('ark');
     const target = vscode.env.remoteName
         ? vscode.ConfigurationTarget.WorkspaceFolder

@@ -38,12 +38,15 @@ suite('[Unit] Ark LSP settings', () => {
 
     test('uses explicit compatibility values when Ark values are absent', () => {
         assert.deepStrictEqual(
-            mergeArkLspSettings({}, {
-                diagnosticsEnable: false,
-                includeAssignmentsInBlocks: true,
-                includeCommentSections: true,
-                traceServer: 'messages',
-            }),
+            mergeArkLspSettings(
+                {},
+                {
+                    diagnosticsEnable: false,
+                    includeAssignmentsInBlocks: true,
+                    includeCommentSections: true,
+                    traceServer: 'messages',
+                },
+            ),
             {
                 diagnostics: { enable: false },
                 symbols: { includeAssignmentsInBlocks: true },
@@ -61,42 +64,27 @@ suite('[Unit] Ark LSP settings', () => {
             traceServer: 'messages',
         });
 
-        assert.strictEqual(
-            mapArkLspConfiguration('positron.r.diagnostics.enable', true, settings),
-            false,
-        );
-        assert.strictEqual(
-            mapArkLspConfiguration('positron.r.diagnostics.enabled', true, settings),
-            false,
-        );
-        assert.deepStrictEqual(
-            mapArkLspConfiguration('positron.r.symbols', { existing: 'value' }, settings),
-            { existing: 'value', includeAssignmentsInBlocks: true },
-        );
-        assert.deepStrictEqual(
-            mapArkLspConfiguration('positron.r', { pipe: 'native' }, settings),
-            {
-                pipe: 'native',
-                diagnostics: { enable: false, enabled: false },
-                symbols: { includeAssignmentsInBlocks: true },
-                workspaceSymbols: { includeCommentSections: true },
-                trace: { server: 'messages' },
-            },
-        );
+        assert.strictEqual(mapArkLspConfiguration('positron.r.diagnostics.enable', true, settings), false);
+        assert.strictEqual(mapArkLspConfiguration('positron.r.diagnostics.enabled', true, settings), false);
+        assert.deepStrictEqual(mapArkLspConfiguration('positron.r.symbols', { existing: 'value' }, settings), {
+            existing: 'value',
+            includeAssignmentsInBlocks: true,
+        });
+        assert.deepStrictEqual(mapArkLspConfiguration('positron.r', { pipe: 'native' }, settings), {
+            pipe: 'native',
+            diagnostics: { enable: false, enabled: false },
+            symbols: { includeAssignmentsInBlocks: true },
+            workspaceSymbols: { includeCommentSections: true },
+            trace: { server: 'messages' },
+        });
     });
 
     test('leaves unrelated and unknown configuration requests unchanged', () => {
         const settings = mergeArkLspSettings({});
         const fallback = { value: 1 };
 
-        assert.strictEqual(
-            mapArkLspConfiguration('editor.formatOnSave', fallback, settings),
-            fallback,
-        );
-        assert.strictEqual(
-            mapArkLspConfiguration('positron.r.unknown', fallback, settings),
-            fallback,
-        );
+        assert.strictEqual(mapArkLspConfiguration('editor.formatOnSave', fallback, settings), fallback);
+        assert.strictEqual(mapArkLspConfiguration('positron.r.unknown', fallback, settings), fallback);
     });
 
     test('maps trace names to LanguageClient trace levels', () => {

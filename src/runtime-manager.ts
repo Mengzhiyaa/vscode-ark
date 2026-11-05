@@ -11,10 +11,7 @@ import type {
 } from './types/supervisor-api';
 import { R_LANGUAGE_ID } from './languageIds';
 
-function createDynState(
-    sessionMetadata: IRuntimeSessionMetadata,
-    sessionName: string,
-): LanguageRuntimeDynState {
+function createDynState(sessionMetadata: IRuntimeSessionMetadata, sessionName: string): LanguageRuntimeDynState {
     return {
         sessionName,
         inputPrompt: '>',
@@ -25,14 +22,8 @@ function createDynState(
     };
 }
 
-function toLanguageSessionMode(
-    sessionMode: IRuntimeSessionMetadata['sessionMode'],
-): LanguageSessionMode {
-    return sessionMode === 'notebook'
-        ? 'notebook'
-        : sessionMode === 'background'
-            ? 'background'
-            : 'console';
+function toLanguageSessionMode(sessionMode: IRuntimeSessionMetadata['sessionMode']): LanguageSessionMode {
+    return sessionMode === 'notebook' ? 'notebook' : sessionMode === 'background' ? 'background' : 'console';
 }
 
 export class RRuntimeManager implements ILanguageRuntimeSessionManager {
@@ -69,18 +60,10 @@ export class RRuntimeManager implements ILanguageRuntimeSessionManager {
         );
         const dynState = createDynState(normalizedSessionMetadata, sessionName);
 
-        return this._api.createSession(
-            runtimeMetadata,
-            normalizedSessionMetadata,
-            kernelSpec,
-            dynState,
-        );
+        return this._api.createSession(runtimeMetadata, normalizedSessionMetadata, kernelSpec, dynState);
     }
 
-    async validateSession(
-        runtimeMetadata: LanguageRuntimeMetadata,
-        sessionId: string,
-    ): Promise<boolean> {
+    async validateSession(runtimeMetadata: LanguageRuntimeMetadata, sessionId: string): Promise<boolean> {
         if (runtimeMetadata.languageId !== R_LANGUAGE_ID) {
             return false;
         }
@@ -99,16 +82,10 @@ export class RRuntimeManager implements ILanguageRuntimeSessionManager {
         };
         const dynState = createDynState(normalizedSessionMetadata, sessionName);
 
-        return this._api.restoreSession(
-            runtimeMetadata,
-            normalizedSessionMetadata,
-            dynState,
-        );
+        return this._api.restoreSession(runtimeMetadata, normalizedSessionMetadata, dynState);
     }
 
     async validateMetadata(metadata: LanguageRuntimeMetadata): Promise<LanguageRuntimeMetadata> {
-        return this._runtimeProvider.validateMetadata
-            ? this._runtimeProvider.validateMetadata(metadata)
-            : metadata;
+        return this._runtimeProvider.validateMetadata ? this._runtimeProvider.validateMetadata(metadata) : metadata;
     }
 }

@@ -15,18 +15,19 @@ import { MINIMUM_R_VERSION } from '../../constants';
 
 function stubArkConfiguration(values: Record<string, unknown> = {}): () => void {
     const originalGetConfiguration = vscode.workspace.getConfiguration.bind(vscode.workspace);
-    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
-        ((section?: string) => {
-            if (section !== 'ark') {
-                return originalGetConfiguration(section);
-            }
+    (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration = ((
+        section?: string,
+    ) => {
+        if (section !== 'ark') {
+            return originalGetConfiguration(section);
+        }
 
-            return {
-                get: <T>(key: string, defaultValue?: T) => {
-                    return (key in values ? values[key] : defaultValue) as T;
-                },
-            } as vscode.WorkspaceConfiguration;
-        }) as typeof vscode.workspace.getConfiguration;
+        return {
+            get: <T>(key: string, defaultValue?: T) => {
+                return (key in values ? values[key] : defaultValue) as T;
+            },
+        } as vscode.WorkspaceConfiguration;
+    }) as typeof vscode.workspace.getConfiguration;
 
     return () => {
         (vscode.workspace as { getConfiguration: typeof vscode.workspace.getConfiguration }).getConfiguration =
@@ -49,8 +50,8 @@ function makeRuntimeMetadata(
         languageName: 'R',
         languageVersion: installation.version,
         startupBehavior: installation.current
-            ? 'immediate' as LanguageRuntimeMetadata['startupBehavior']
-            : 'implicit' as LanguageRuntimeMetadata['startupBehavior'],
+            ? ('immediate' as LanguageRuntimeMetadata['startupBehavior'])
+            : ('implicit' as LanguageRuntimeMetadata['startupBehavior']),
         extraRuntimeData,
     };
 }
@@ -104,10 +105,7 @@ suite('[Unit] RInstallation', () => {
         assert.ok(installation);
         assert.strictEqual(installation?.displayName, 'Production R');
         assert.strictEqual(installation?.arch, 'x86_64');
-        assert.deepStrictEqual(installation?.reasonDiscovered, [
-            ReasonDiscovered.CONDA,
-            ReasonDiscovered.RVERSIONS,
-        ]);
+        assert.deepStrictEqual(installation?.reasonDiscovered, [ReasonDiscovered.CONDA, ReasonDiscovered.RVERSIONS]);
         assert.deepStrictEqual(installation?.discoveredBy, ['locator', 'rVersions']);
         assert.deepStrictEqual(installation?.locatorMetadata, {
             type: 'conda',
@@ -128,10 +126,7 @@ suite('[Unit] RInstallation', () => {
             R_LIBS: '/opt/R-libs/production',
         });
         assert.strictEqual(installation?.orthogonal, false);
-        assert.deepStrictEqual(installation?.knownExecutables, [
-            '/opt/conda/envs/r-prod/bin/R',
-            '/usr/local/bin/R',
-        ]);
+        assert.deepStrictEqual(installation?.knownExecutables, ['/opt/conda/envs/r-prod/bin/R', '/usr/local/bin/R']);
     });
 
     test('prefers r-versions labels and RET display names when formatting runtime names', () => {

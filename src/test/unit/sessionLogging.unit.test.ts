@@ -65,11 +65,7 @@ suite('[Unit] R session logging', () => {
 
     test('falls back to the Language Pack for an older supervisor', () => {
         const languageMessages: string[] = [];
-        const session = new RSession(
-            makeSession(),
-            consoleService,
-            makeLanguageLog(languageMessages),
-        );
+        const session = new RSession(makeSession(), consoleService, makeLanguageLog(languageMessages));
 
         (session as any).log('Starting LSP client', vscode.LogLevel.Debug);
 
@@ -77,4 +73,3 @@ suite('[Unit] R session logging', () => {
         session.dispose();
     });
 });
-

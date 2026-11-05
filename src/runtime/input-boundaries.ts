@@ -11,7 +11,9 @@ interface InputBoundariesResponse {
 }
 
 export namespace InputBoundariesRequest {
-    export const type = new RequestType<InputBoundariesParams, InputBoundariesResponse, void>('positron/inputBoundaries');
+    export const type = new RequestType<InputBoundariesParams, InputBoundariesResponse, void>(
+        'positron/inputBoundaries',
+    );
 }
 
 /** Uses Ark's native line boundaries instead of guessing R statement completeness. */
@@ -23,7 +25,11 @@ export class RInputBoundaryProvider implements ILanguageInputBoundaryProvider {
         range: vscode.Range,
         token: vscode.CancellationToken,
     ): Promise<InputBoundary[]> {
-        const response = await this._client.sendRequest(InputBoundariesRequest.type, { text: document.getText(range) }, token);
+        const response = await this._client.sendRequest(
+            InputBoundariesRequest.type,
+            { text: document.getText(range) },
+            token,
+        );
         return response.boundaries;
     }
 }

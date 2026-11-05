@@ -15,12 +15,14 @@ const siblingSupervisorPath = configuredSupervisorPath
     ? path.resolve(repoRoot, configuredSupervisorPath)
     : path.resolve(repoRoot, '../vscode-supervisor');
 const hasLocalSupervisorRepo = existsSync(path.join(siblingSupervisorPath, 'package.json'));
-const localSupervisorOptions = hasLocalSupervisorRepo ? {
-    extensionDevelopmentPath: configuredSupervisorPath
-        ? ['.', configuredSupervisorPath]
-        : ['.', '../vscode-supervisor'],
-    skipExtensionDependencies: true,
-} : {};
+const localSupervisorOptions = hasLocalSupervisorRepo
+    ? {
+          extensionDevelopmentPath: configuredSupervisorPath
+              ? ['.', configuredSupervisorPath]
+              : ['.', '../vscode-supervisor'],
+          skipExtensionDependencies: true,
+      }
+    : {};
 
 export default defineConfig([
     {

@@ -56,9 +56,7 @@ interface NativeLog {
     message: string;
 }
 
-function normalizeNativeManager(
-    manager: RetEnvManagerInfo | null | undefined,
-): NativeREnvManagerInfo | undefined {
+function normalizeNativeManager(manager: RetEnvManagerInfo | null | undefined): NativeREnvManagerInfo | undefined {
     if (!manager) {
         return undefined;
     }
@@ -149,17 +147,12 @@ class NativeRFinderImpl implements NativeRFinder {
 
     readonly available: boolean;
 
-    constructor(
-        extensionPath: string,
-        logChannel: vscode.LogOutputChannel,
-    ) {
+    constructor(extensionPath: string, logChannel: vscode.LogOutputChannel) {
         this.outputChannel = logChannel;
 
         const retPath = resolveRetPath(extensionPath);
         if (!retPath) {
-            this.outputChannel.info(
-                '[NativeRFinder] RET binary not found. Native R discovery unavailable.'
-            );
+            this.outputChannel.info('[NativeRFinder] RET binary not found. Native R discovery unavailable.');
             this.available = false;
             return;
         }
@@ -211,12 +204,12 @@ class NativeRFinderImpl implements NativeRFinder {
         const proc = ch.spawn(retPath, ['server'], { env: process.env });
 
         proc.stdout.pipe(readable, { end: false });
-        proc.stderr.on('data', data => {
+        proc.stderr.on('data', (data) => {
             this.outputChannel.error(`[RET stderr] ${data.toString()}`);
         });
         writable.pipe(proc.stdin, { end: false });
 
-        proc.on('error', error => {
+        proc.on('error', (error) => {
             this.outputChannel.error(`[NativeRFinder] RET process error: ${error.message}`);
         });
 
@@ -229,20 +222,22 @@ class NativeRFinderImpl implements NativeRFinder {
             if (!hasStarted && code !== null && code !== 0) {
                 this.outputChannel.error(
                     `[NativeRFinder] RET process exited immediately with code ${code}` +
-                    (signal ? ` (signal: ${signal})` : '')
+                        (signal ? ` (signal: ${signal})` : ''),
                 );
             }
         });
 
-        this.disposables.push(new vscode.Disposable(() => {
-            try {
-                if (proc.exitCode === null) {
-                    proc.kill();
+        this.disposables.push(
+            new vscode.Disposable(() => {
+                try {
+                    if (proc.exitCode === null) {
+                        proc.kill();
+                    }
+                } catch (error) {
+                    this.outputChannel.error(`[NativeRFinder] Error killing RET process: ${error}`);
                 }
-            } catch (error) {
-                this.outputChannel.error(`[NativeRFinder] Error killing RET process: ${error}`);
-            }
-        }));
+            }),
+        );
 
         const disposeStreams = new vscode.Disposable(() => {
             readable.end();
@@ -257,7 +252,7 @@ class NativeRFinderImpl implements NativeRFinder {
         this.disposables.push(
             connection,
             disposeStreams,
-            connection.onError(error => {
+            connection.onError((error) => {
                 disposeStreams.dispose();
                 this.outputChannel.error(`[NativeRFinder] Connection error: ${error}`);
             }),
@@ -299,13 +294,11 @@ class NativeRFinderImpl implements NativeRFinder {
             return;
         }
 
-        const workspaceDirectories = vscode.workspace.workspaceFolders?.map(folder => folder.uri.fsPath) ?? [];
+        const workspaceDirectories = vscode.workspace.workspaceFolders?.map((folder) => folder.uri.fsPath) ?? [];
         const arkConfig = vscode.workspace.getConfiguration('ark');
         const condaExecutable = arkConfig.get<string>('conda.path');
         const configuredRPath = arkConfig.get<string>('r.path');
-        const executables = configuredRPath && fs.existsSync(configuredRPath)
-            ? [configuredRPath]
-            : undefined;
+        const executables = configuredRPath && fs.existsSync(configuredRPath) ? [configuredRPath] : undefined;
 
         const options: ConfigurationOptions = {
             workspaceDirectories,
@@ -348,16 +341,13 @@ class NativeRFinderImpl implements NativeRFinder {
         }
 
         const environments: NativeREnvInfo[] = [];
-        const disposable = this.connection.onNotification(
-            'installation',
-            (data: RetRInstallation) => {
-                const environment = normalizeNativeREnvInfo(data);
-                this.outputChannel.info(
-                    `[NativeRFinder] Discovered: ${environment.executable || environment.home || '(unknown)'}`
-                );
-                environments.push(environment);
-            },
-        );
+        const disposable = this.connection.onNotification('installation', (data: RetRInstallation) => {
+            const environment = normalizeNativeREnvInfo(data);
+            this.outputChannel.info(
+                `[NativeRFinder] Discovered: ${environment.executable || environment.home || '(unknown)'}`,
+            );
+            environments.push(environment);
+        });
 
         try {
             const { duration } = await this.connection.sendRequest<{ duration: number }>('refresh', {});
@@ -372,9 +362,7 @@ class NativeRFinderImpl implements NativeRFinder {
         return this.resolveIncompleteEnvironments(environments);
     }
 
-    private async resolveIncompleteEnvironments(
-        environments: NativeREnvInfo[],
-    ): Promise<NativeREnvInfo[]> {
+    private async resolveIncompleteEnvironments(environments: NativeREnvInfo[]): Promise<NativeREnvInfo[]> {
         if (!this.connection) {
             return [];
         }
@@ -391,18 +379,15 @@ class NativeRFinderImpl implements NativeRFinder {
             }
 
             try {
-                const resolvedEnvironment = await this.connection.sendRequest<RetRInstallation>(
-                    'resolve',
-                    { executable: environment.executable },
-                );
+                const resolvedEnvironment = await this.connection.sendRequest<RetRInstallation>('resolve', {
+                    executable: environment.executable,
+                });
                 const normalized = normalizeNativeREnvInfo(resolvedEnvironment);
                 if (normalized.executable && normalized.version && normalized.home) {
                     resolvedEnvironments.push(normalized);
                 }
             } catch (error) {
-                this.outputChannel.warn(
-                    `[NativeRFinder] Failed to resolve ${environment.executable}: ${error}`
-                );
+                this.outputChannel.warn(`[NativeRFinder] Failed to resolve ${environment.executable}: ${error}`);
             }
         }
 

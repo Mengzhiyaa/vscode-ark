@@ -49,9 +49,7 @@ function booleanSetting(value: unknown, fallback: boolean): boolean {
 }
 
 function traceSetting(value: unknown, fallback: ArkLspTraceLevel): ArkLspTraceLevel {
-    return value === 'off' || value === 'messages' || value === 'verbose'
-        ? value
-        : fallback;
+    return value === 'off' || value === 'messages' || value === 'verbose' ? value : fallback;
 }
 
 /**
@@ -67,8 +65,10 @@ export function mergeArkLspSettings(
     return {
         diagnostics: {
             enable: booleanSetting(
-                canonical.diagnosticsEnabled ?? canonical.diagnosticsEnable ??
-                    legacy.diagnosticsEnabled ?? legacy.diagnosticsEnable,
+                canonical.diagnosticsEnabled ??
+                    canonical.diagnosticsEnable ??
+                    legacy.diagnosticsEnabled ??
+                    legacy.diagnosticsEnable,
                 DEFAULT_ARK_LSP_SETTINGS.diagnostics.enable,
             ),
         },
@@ -85,10 +85,7 @@ export function mergeArkLspSettings(
             ),
         },
         trace: {
-            server: traceSetting(
-                canonical.traceServer ?? legacy.traceServer,
-                DEFAULT_ARK_LSP_SETTINGS.trace.server,
-            ),
+            server: traceSetting(canonical.traceServer ?? legacy.traceServer, DEFAULT_ARK_LSP_SETTINGS.trace.server),
         },
     };
 }
@@ -98,16 +95,12 @@ function hasExplicitValue<T>(inspection: ReturnType<vscode.WorkspaceConfiguratio
         return false;
     }
 
-    return Object.entries(inspection).some(([key, value]) =>
-        key !== 'key' && key !== 'defaultValue' && value !== undefined,
+    return Object.entries(inspection).some(
+        ([key, value]) => key !== 'key' && key !== 'defaultValue' && value !== undefined,
     );
 }
 
-function explicitSetting<T>(
-    section: string,
-    key: string,
-    resource?: vscode.Uri,
-): T | undefined {
+function explicitSetting<T>(section: string, key: string, resource?: vscode.Uri): T | undefined {
     const configuration = vscode.workspace.getConfiguration(section, resource);
     const inspection = configuration.inspect<T>(key);
     return hasExplicitValue<T>(inspection) ? configuration.get<T>(key) : undefined;
@@ -117,16 +110,8 @@ function readOverrides(section: string, resource?: vscode.Uri): ArkLspSettingOve
     return {
         diagnosticsEnabled: explicitSetting<boolean>(section, 'diagnostics.enabled', resource),
         diagnosticsEnable: explicitSetting<boolean>(section, 'diagnostics.enable', resource),
-        includeAssignmentsInBlocks: explicitSetting<boolean>(
-            section,
-            'symbols.includeAssignmentsInBlocks',
-            resource,
-        ),
-        includeCommentSections: explicitSetting<boolean>(
-            section,
-            'workspaceSymbols.includeCommentSections',
-            resource,
-        ),
+        includeAssignmentsInBlocks: explicitSetting<boolean>(section, 'symbols.includeAssignmentsInBlocks', resource),
+        includeCommentSections: explicitSetting<boolean>(section, 'workspaceSymbols.includeCommentSections', resource),
         traceServer: explicitSetting<ArkLspTraceLevel>(section, 'trace.server', resource),
     };
 }
@@ -141,7 +126,7 @@ export function getArkLspSettings(resource?: vscode.Uri): ArkLspSettings {
 
 function asRecord(value: unknown): Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
-        ? value as Record<string, unknown>
+        ? (value as Record<string, unknown>)
         : {};
 }
 
@@ -155,11 +140,12 @@ export function mapArkLspConfiguration(
     fallback: unknown,
     settings: ArkLspSettings,
 ): unknown {
-    const prefix = section === CANONICAL_CONFIGURATION_SECTION || section?.startsWith(`${CANONICAL_CONFIGURATION_SECTION}.`)
-        ? CANONICAL_CONFIGURATION_SECTION
-        : section === LEGACY_CONFIGURATION_SECTION || section?.startsWith(`${LEGACY_CONFIGURATION_SECTION}.`)
-            ? LEGACY_CONFIGURATION_SECTION
-            : undefined;
+    const prefix =
+        section === CANONICAL_CONFIGURATION_SECTION || section?.startsWith(`${CANONICAL_CONFIGURATION_SECTION}.`)
+            ? CANONICAL_CONFIGURATION_SECTION
+            : section === LEGACY_CONFIGURATION_SECTION || section?.startsWith(`${LEGACY_CONFIGURATION_SECTION}.`)
+              ? LEGACY_CONFIGURATION_SECTION
+              : undefined;
 
     if (!prefix) {
         return fallback;

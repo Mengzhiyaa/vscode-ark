@@ -13,10 +13,7 @@ import type {
     RuntimeStartupPhase,
 } from '../../types/supervisor-api';
 import { RCommandIds } from '../../rCommandIds';
-import {
-    RBinaryProvider,
-    RLanguageContribution,
-} from '../../rLanguageContribution';
+import { RBinaryProvider, RLanguageContribution } from '../../rLanguageContribution';
 import { RInstallation } from '../../runtime/r-installation';
 import * as rInstallationModule from '../../runtime/r-installation';
 
@@ -49,18 +46,42 @@ function makeContext(): vscode.ExtensionContext {
 
 function makeLogChannel(): vscode.LogOutputChannel {
     return {
-        trace() { return; },
-        debug() { return; },
-        info() { return; },
-        warn() { return; },
-        error() { return; },
-        append() { return; },
-        appendLine() { return; },
-        replace() { return; },
-        clear() { return; },
-        show() { return; },
-        hide() { return; },
-        dispose() { return; },
+        trace() {
+            return;
+        },
+        debug() {
+            return;
+        },
+        info() {
+            return;
+        },
+        warn() {
+            return;
+        },
+        error() {
+            return;
+        },
+        append() {
+            return;
+        },
+        appendLine() {
+            return;
+        },
+        replace() {
+            return;
+        },
+        clear() {
+            return;
+        },
+        show() {
+            return;
+        },
+        hide() {
+            return;
+        },
+        dispose() {
+            return;
+        },
         name: 'test',
         logLevel: vscode.LogLevel.Info,
         onDidChangeLogLevel: (() => new vscode.Disposable(() => {})) as vscode.Event<vscode.LogLevel>,
@@ -141,18 +162,21 @@ async function activateCapabilities(
 ): Promise<void> {
     const descriptors = contribution.getOptionalCapabilities();
     for (const capabilityId of capabilityIds) {
-        const descriptor = descriptors.find(candidate => candidate.id === capabilityId);
+        const descriptor = descriptors.find((candidate) => candidate.id === capabilityId);
         assert.ok(descriptor, `Expected optional capability '${capabilityId}'`);
-        await descriptor.activate({
-            identity: {
-                ownerExtensionId: 'mengzhiya.vscode-ark',
-                languageId: 'r',
-                registrationId: 'core',
-                revision: 1,
+        await descriptor.activate(
+            {
+                identity: {
+                    ownerExtensionId: 'mengzhiya.vscode-ark',
+                    languageId: 'r',
+                    registrationId: 'core',
+                    revision: 1,
+                },
+                generation: 1,
+                services,
             },
-            generation: 1,
-            services,
-        }, new AbortController().signal);
+            new AbortController().signal,
+        );
     }
 }
 
@@ -175,26 +199,34 @@ suite('[Unit] RLanguageContribution', () => {
     }
 
     setup(() => {
-        (vscode.window as { registerUriHandler: typeof vscode.window.registerUriHandler }).registerUriHandler =
-            (() => new vscode.Disposable(() => {})) as typeof vscode.window.registerUriHandler;
-        (vscode.window as { registerCustomEditorProvider: typeof vscode.window.registerCustomEditorProvider }).registerCustomEditorProvider =
-            (() => new vscode.Disposable(() => {})) as typeof vscode.window.registerCustomEditorProvider;
+        (vscode.window as { registerUriHandler: typeof vscode.window.registerUriHandler }).registerUriHandler = (() =>
+            new vscode.Disposable(() => {})) as typeof vscode.window.registerUriHandler;
+        (
+            vscode.window as { registerCustomEditorProvider: typeof vscode.window.registerCustomEditorProvider }
+        ).registerCustomEditorProvider = (() =>
+            new vscode.Disposable(() => {})) as typeof vscode.window.registerCustomEditorProvider;
     });
 
     teardown(() => {
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = originalRegisterCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = originalExecuteCommand;
-        (vscode.window as { showTextDocument: typeof vscode.window.showTextDocument }).showTextDocument = originalShowTextDocument;
-        (vscode.window as { showInformationMessage: typeof vscode.window.showInformationMessage }).showInformationMessage =
-            originalShowInformationMessage;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
+            originalRegisterCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
+            originalExecuteCommand;
+        (vscode.window as { showTextDocument: typeof vscode.window.showTextDocument }).showTextDocument =
+            originalShowTextDocument;
+        (
+            vscode.window as { showInformationMessage: typeof vscode.window.showInformationMessage }
+        ).showInformationMessage = originalShowInformationMessage;
         (vscode.window as { showWarningMessage: typeof vscode.window.showWarningMessage }).showWarningMessage =
             originalShowWarningMessage;
         (vscode.window as { registerUriHandler: typeof vscode.window.registerUriHandler }).registerUriHandler =
             originalRegisterUriHandler;
-        (vscode.window as { registerCustomEditorProvider: typeof vscode.window.registerCustomEditorProvider }).registerCustomEditorProvider =
-            originalRegisterCustomEditorProvider;
-        (rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }).probeRInstallation =
-            originalProbeRInstallation;
+        (
+            vscode.window as { registerCustomEditorProvider: typeof vscode.window.registerCustomEditorProvider }
+        ).registerCustomEditorProvider = originalRegisterCustomEditorProvider;
+        (
+            rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }
+        ).probeRInstallation = originalProbeRInstallation;
         if (originalActiveTextEditor) {
             Object.defineProperty(vscode.window, 'activeTextEditor', originalActiveTextEditor);
         } else {
@@ -218,26 +250,17 @@ suite('[Unit] RLanguageContribution', () => {
         } as unknown as vscode.ExtensionContext;
         const definitions = new RBinaryProvider(context).getBinaryDefinitions();
 
-        assert.strictEqual(
-            definitions.ark.reportedVersion,
-            '0.1.252+14.6618e9a',
-        );
+        assert.strictEqual(definitions.ark.reportedVersion, '0.1.252+14.6618e9a');
         assert.strictEqual(definitions.ark.archiveType, 'zip');
         assert.strictEqual(
-            definitions.ark.archivePattern(
-                definitions.ark.version!,
-                'linux-x64',
-            ),
+            definitions.ark.archivePattern(definitions.ark.version!, 'linux-x64'),
             'ark-0.1.252-14-6618e9a-linux-x64.zip',
         );
 
         assert.strictEqual(definitions.ret.reportedVersion, '0.1.4');
         assert.strictEqual(definitions.ret.archiveType, 'tar.gz');
         assert.strictEqual(
-            definitions.ret.archivePattern(
-                definitions.ret.version!,
-                'linux-x64',
-            ),
+            definitions.ret.archivePattern(definitions.ret.version!, 'linux-x64'),
             'ret-v0.1.4-linux-x64.tar.gz',
         );
     });
@@ -252,13 +275,15 @@ suite('[Unit] RLanguageContribution', () => {
         let focusConsoleCalls = 0;
         let showConsoleCalls = 0;
 
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
-            ((command: string, callback: RegisteredCommandHandler) => {
-                registeredCommands.set(command, callback);
-                return new vscode.Disposable(() => {});
-            }) as typeof vscode.commands.registerCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
-            (async () => undefined) as typeof vscode.commands.executeCommand;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = ((
+            command: string,
+            callback: RegisteredCommandHandler,
+        ) => {
+            registeredCommands.set(command, callback);
+            return new vscode.Disposable(() => {});
+        }) as typeof vscode.commands.registerCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = (async () =>
+            undefined) as typeof vscode.commands.executeCommand;
 
         const preferredRuntime = makeRuntimeMetadata();
         const api: Partial<ISupervisorFrameworkApi> = {
@@ -351,13 +376,15 @@ suite('[Unit] RLanguageContribution', () => {
         const startRuntimeCalls: LanguageRuntimeMetadata[] = [];
         const installation = makeInstallation('/usr/bin/R');
 
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
-            ((command: string, callback: RegisteredCommandHandler) => {
-                registeredCommands.set(command, callback);
-                return new vscode.Disposable(() => {});
-            }) as typeof vscode.commands.registerCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
-            (async () => undefined) as typeof vscode.commands.executeCommand;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = ((
+            command: string,
+            callback: RegisteredCommandHandler,
+        ) => {
+            registeredCommands.set(command, callback);
+            return new vscode.Disposable(() => {});
+        }) as typeof vscode.commands.registerCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = (async () =>
+            undefined) as typeof vscode.commands.executeCommand;
 
         const api: Partial<ISupervisorFrameworkApi> = {
             startRuntime: async (metadata) => {
@@ -421,13 +448,15 @@ suite('[Unit] RLanguageContribution', () => {
         let selectInstallationCalls = 0;
         let startRuntimeCalls = 0;
 
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
-            ((command: string, callback: RegisteredCommandHandler) => {
-                registeredCommands.set(command, callback);
-                return new vscode.Disposable(() => {});
-            }) as typeof vscode.commands.registerCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
-            (async () => undefined) as typeof vscode.commands.executeCommand;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = ((
+            command: string,
+            callback: RegisteredCommandHandler,
+        ) => {
+            registeredCommands.set(command, callback);
+            return new vscode.Disposable(() => {});
+        }) as typeof vscode.commands.registerCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = (async () =>
+            undefined) as typeof vscode.commands.executeCommand;
 
         const api: Partial<ISupervisorFrameworkApi> = {
             startRuntime: async () => {
@@ -458,18 +487,20 @@ suite('[Unit] RLanguageContribution', () => {
             } as unknown as IRuntimeSessionService,
             runtimeStartupService: {
                 startupPhase: 'reconnecting' as RuntimeStartupPhase,
-                getRestoredSessions: async () => [{
-                    sessionName: 'Restored R',
-                    runtimeMetadata: makeRuntimeMetadata(),
-                    metadata: {
-                        sessionId: 'restored-r-session',
+                getRestoredSessions: async () => [
+                    {
                         sessionName: 'Restored R',
-                        sessionMode: 'console',
+                        runtimeMetadata: makeRuntimeMetadata(),
+                        metadata: {
+                            sessionId: 'restored-r-session',
+                            sessionName: 'Restored R',
+                            sessionMode: 'console',
+                        },
+                        sessionState: 'ready',
+                        hasConsole: true,
+                        lastUsed: Date.now(),
                     },
-                    sessionState: 'ready',
-                    hasConsole: true,
-                    lastUsed: Date.now(),
-                }],
+                ],
                 getPreferredRuntime: () => makeRuntimeMetadata(),
                 registerRuntimeManager: () => new vscode.Disposable(() => {}),
             } as unknown as IRuntimeStartupService,
@@ -509,7 +540,8 @@ suite('[Unit] RLanguageContribution', () => {
             makeLogChannel(),
         );
 
-        const expectedRuntimeId = crypto.createHash('sha256')
+        const expectedRuntimeId = crypto
+            .createHash('sha256')
             .update(installation.binpath)
             .update(installation.version)
             .digest('hex')
@@ -537,9 +569,7 @@ suite('[Unit] RLanguageContribution', () => {
 
         assert.strictEqual(
             homeMetadata.runtimeDisplayPath,
-            process.platform === 'win32'
-                ? homeRuntimePath
-                : path.join('~', 'R', '4.4.1', 'bin', 'R'),
+            process.platform === 'win32' ? homeRuntimePath : path.join('~', 'R', '4.4.1', 'bin', 'R'),
         );
         assert.strictEqual(systemMetadata.runtimeDisplayPath, systemRuntimePath);
     });
@@ -571,18 +601,17 @@ suite('[Unit] RLanguageContribution', () => {
             },
         };
 
-        (rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }).probeRInstallation =
-            (async () => new RInstallation({
+        (
+            rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }
+        ).probeRInstallation = (async () =>
+            new RInstallation({
                 binpath: binPath,
                 homepath: homeDir,
                 version: '4.1.3',
                 source: 'configured',
             })) as typeof rInstallationModule.probeRInstallation;
 
-        await assert.rejects(
-            () => contribution.runtimeProvider.validateMetadata(metadata),
-            /less than 4\.2\.0/i,
-        );
+        await assert.rejects(() => contribution.runtimeProvider.validateMetadata(metadata), /less than 4\.2\.0/i);
 
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
@@ -591,16 +620,20 @@ suite('[Unit] RLanguageContribution', () => {
         const registeredCommands = new Map<string, RegisteredCommandHandler>();
         const executedCommands: Array<{ command: string; args: unknown[] }> = [];
 
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
-            ((command: string, callback: RegisteredCommandHandler) => {
-                registeredCommands.set(command, callback);
-                return new vscode.Disposable(() => {});
-            }) as typeof vscode.commands.registerCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
-            (async (command: string, ...args: unknown[]) => {
-                executedCommands.push({ command, args });
-                return undefined;
-            }) as typeof vscode.commands.executeCommand;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = ((
+            command: string,
+            callback: RegisteredCommandHandler,
+        ) => {
+            registeredCommands.set(command, callback);
+            return new vscode.Disposable(() => {});
+        }) as typeof vscode.commands.registerCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = (async (
+            command: string,
+            ...args: unknown[]
+        ) => {
+            executedCommands.push({ command, args });
+            return undefined;
+        }) as typeof vscode.commands.executeCommand;
 
         const onWillStartSession = new vscode.EventEmitter<any>();
         const onDidDeleteRuntimeSession = new vscode.EventEmitter<string>();
@@ -648,10 +681,11 @@ suite('[Unit] RLanguageContribution', () => {
 
         await runCurrentStatement!();
 
-        assert.ok(executedCommands.some((entry) =>
-            entry.command === 'supervisor.console.executeCode' &&
-            entry.args.length === 0
-        ));
+        assert.ok(
+            executedCommands.some(
+                (entry) => entry.command === 'supervisor.console.executeCode' && entry.args.length === 0,
+            ),
+        );
     });
 
     test('helpShowHelpAtCursor uses the console-session owner for R language services', async () => {
@@ -660,18 +694,21 @@ suite('[Unit] RLanguageContribution', () => {
         const helpTopicCalls: Array<{ languageId: string; topic: string }> = [];
         const informationMessages: string[] = [];
 
-        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand =
-            ((command: string, callback: RegisteredCommandHandler) => {
-                registeredCommands.set(command, callback);
-                return new vscode.Disposable(() => {});
-            }) as typeof vscode.commands.registerCommand;
-        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand =
-            (async () => undefined) as typeof vscode.commands.executeCommand;
-        (vscode.window as { showInformationMessage: typeof vscode.window.showInformationMessage }).showInformationMessage =
-            ((message: string) => {
-                informationMessages.push(message);
-                return Promise.resolve(undefined);
-            }) as typeof vscode.window.showInformationMessage;
+        (vscode.commands as { registerCommand: typeof vscode.commands.registerCommand }).registerCommand = ((
+            command: string,
+            callback: RegisteredCommandHandler,
+        ) => {
+            registeredCommands.set(command, callback);
+            return new vscode.Disposable(() => {});
+        }) as typeof vscode.commands.registerCommand;
+        (vscode.commands as { executeCommand: typeof vscode.commands.executeCommand }).executeCommand = (async () =>
+            undefined) as typeof vscode.commands.executeCommand;
+        (
+            vscode.window as { showInformationMessage: typeof vscode.window.showInformationMessage }
+        ).showInformationMessage = ((message: string) => {
+            informationMessages.push(message);
+            return Promise.resolve(undefined);
+        }) as typeof vscode.window.showInformationMessage;
 
         const editorDocument = {
             languageId: 'r',
@@ -694,10 +731,7 @@ suite('[Unit] RLanguageContribution', () => {
             runtimeMetadata: makeRuntimeMetadata(),
             waitLsp: async () => ({
                 helpTopicProvider: {
-                    provideHelpTopic: async (
-                        _document: vscode.TextDocument,
-                        position: vscode.Position,
-                    ) => {
+                    provideHelpTopic: async (_document: vscode.TextDocument, position: vscode.Position) => {
                         helpRequests.push({
                             line: position.line,
                             character: position.character,
@@ -723,7 +757,7 @@ suite('[Unit] RLanguageContribution', () => {
                 registerSessionManager: () => new vscode.Disposable(() => {}),
                 getSession: () => undefined,
                 getConsoleSessionForLanguage: (languageId: string) =>
-                    languageId === 'r' ? consoleSession as any : undefined,
+                    languageId === 'r' ? (consoleSession as any) : undefined,
                 restartSession: async () => undefined,
                 selectInstallation: async () => undefined,
             } as unknown as IRuntimeSessionService,

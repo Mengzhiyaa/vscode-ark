@@ -2,7 +2,5 @@
 export {};
 
 declare global {
-    var __arkLanguageMonacoSupportModules:
-        | Record<string, string>
-        | undefined;
+    var __arkLanguageMonacoSupportModules: Record<string, string> | undefined;
 }

@@ -41,12 +41,15 @@ interface PackageJsonShape {
         menus?: Record<string, Array<{ command?: string }>>;
         viewsWelcome?: Array<{ view?: string; when?: string }>;
         configuration?: {
-            properties?: Record<string, {
-                type?: string;
-                scope?: string;
-                default?: unknown;
-                enum?: unknown[];
-            }>;
+            properties?: Record<
+                string,
+                {
+                    type?: string;
+                    scope?: string;
+                    default?: unknown;
+                    enum?: unknown[];
+                }
+            >;
         };
     };
 }
@@ -78,10 +81,7 @@ suite('[Unit] R package manifest', () => {
         assert.deepStrictEqual(packageJson.workspaces, ['webview']);
         assert.strictEqual(packageJson.positron?.binaryDependencies?.ark, 'ark-0.1.252-355-f1af004');
         assert.strictEqual(packageJson.positron?.binaryDependencies?.ret, 'v0.1.4');
-        assert.match(
-            packageJson.positron?.binaryChecksums?.ark?.['linux-x64'] ?? '',
-            /^sha256:[0-9a-f]{64}$/,
-        );
+        assert.match(packageJson.positron?.binaryChecksums?.ark?.['linux-x64'] ?? '', /^sha256:[0-9a-f]{64}$/);
         assert.ok(packageJson.devDependencies?.['@vscode/vsce']);
         assert.ok(packageJson.devDependencies?.ovsx);
         assert.strictEqual(packageJson.scripts?.['vsce:package'], 'vsce package');
@@ -90,28 +90,39 @@ suite('[Unit] R package manifest', () => {
         assert.strictEqual(packageJson.scripts?.['build:webview'], 'npm --prefix webview run build');
         assert.strictEqual(packageJson.scripts?.['build'], 'npm run build:webview && npm run compile');
         assert.strictEqual(packageJson.scripts?.['sync:supervisor-api'], 'node scripts/sync-supervisor-api.mjs');
-        assert.strictEqual(packageJson.scripts?.['verify:supervisor-api'], 'node scripts/sync-supervisor-api.mjs --check');
+        assert.strictEqual(
+            packageJson.scripts?.['verify:supervisor-api'],
+            'node scripts/sync-supervisor-api.mjs --check',
+        );
         assert.deepStrictEqual(packageJson.supervisor, {
             languageAssetsVersion: 1,
-            languages: [{
-                languageId: 'r',
-                displayName: 'R',
-                assets: {
-                    localResourceRoots: ['./webview/dist', './syntaxes'],
-                    monacoSupportModule: './webview/dist/rMonacoSupport/index.js',
-                    textMateGrammar: {
-                        scopeName: 'source.r',
-                        path: './syntaxes/r.tmGrammar.gen.json',
+            languages: [
+                {
+                    languageId: 'r',
+                    displayName: 'R',
+                    assets: {
+                        localResourceRoots: ['./webview/dist', './syntaxes'],
+                        monacoSupportModule: './webview/dist/rMonacoSupport/index.js',
+                        textMateGrammar: {
+                            scopeName: 'source.r',
+                            path: './syntaxes/r.tmGrammar.gen.json',
+                        },
                     },
                 },
-            }],
+            ],
         });
         assert.strictEqual(
             packageJson.scripts?.['test:unit:ext'],
-            'npm run test:prepare && node scripts/run-vscode-tests.mjs --label unit'
+            'npm run test:prepare && node scripts/run-vscode-tests.mjs --label unit',
         );
-        assert.deepStrictEqual(packageJson.contributes?.languages?.map((entry) => entry.id), ['r', 'rdata', 'rds']);
-        assert.deepStrictEqual(packageJson.contributes?.grammars?.map((entry) => entry.language), ['r']);
+        assert.deepStrictEqual(
+            packageJson.contributes?.languages?.map((entry) => entry.id),
+            ['r', 'rdata', 'rds'],
+        );
+        assert.deepStrictEqual(
+            packageJson.contributes?.grammars?.map((entry) => entry.language),
+            ['r'],
+        );
         assert.deepStrictEqual(
             packageJson.contributes?.customEditors?.map((entry) => entry.viewType),
             ['vscode-ark.rdataLoader', 'vscode-ark.rdsLoader'],
@@ -120,10 +131,9 @@ suite('[Unit] R package manifest', () => {
             packageJson.contributes?.notebookRenderer?.map((entry) => entry.id),
             ['vscode-ark.r.htmlwidget'],
         );
-        assert.deepStrictEqual(
-            packageJson.contributes?.notebookRenderer?.[0]?.mimeTypes,
-            ['application/vnd.r.htmlwidget'],
-        );
+        assert.deepStrictEqual(packageJson.contributes?.notebookRenderer?.[0]?.mimeTypes, [
+            'application/vnd.r.htmlwidget',
+        ]);
         assert.strictEqual(packageJson.contributes?.notebookRenderer?.[0]?.entrypoint, 'resources/js/htmlwidget.js');
         assert.strictEqual(packageJson.contributes?.configuration?.properties?.['ark.r.testing']?.default, true);
 
@@ -144,10 +154,7 @@ suite('[Unit] R package manifest', () => {
         );
         assert.strictEqual(configuration['ark.lsp.diagnostics.enable']?.type, 'boolean');
         assert.strictEqual(configuration['ark.lsp.trace.server']?.scope, 'window');
-        assert.deepStrictEqual(
-            configuration['ark.lsp.trace.server']?.enum,
-            ['off', 'messages', 'verbose'],
-        );
+        assert.deepStrictEqual(configuration['ark.lsp.trace.server']?.enum, ['off', 'messages', 'verbose']);
 
         const commands = new Set((packageJson.contributes?.commands ?? []).map((entry) => entry.command));
         assert.ok(commands.has('supervisor.startConsole'));
@@ -186,22 +193,30 @@ suite('[Unit] R package manifest', () => {
         );
         assert.ok(testingWelcomeStates.has('!isRPackage'));
         assert.ok(testingWelcomeStates.has('isRPackage && config.ark.r.testing && !testthatIsConfigured'));
-        assert.ok(testingWelcomeStates.has('isRPackage && config.ark.r.testing && testthatIsConfigured && !testthatHasTests'));
+        assert.ok(
+            testingWelcomeStates.has('isRPackage && config.ark.r.testing && testthatIsConfigured && !testthatHasTests'),
+        );
 
         const keybindings = packageJson.contributes?.keybindings ?? [];
         assert.ok(!keybindings.some((entry) => entry.command === 'supervisor.help.find'));
         assert.ok(!packageJson.activationEvents?.includes('onCommand:supervisor.help.find'));
-        assert.ok(keybindings.some((entry) =>
-            entry.command === 'supervisor.console.executeCode' &&
-            entry.key === 'ctrl+enter' &&
-            entry.mac === 'cmd+enter' &&
-            entry.when === 'editorTextFocus && editorLangId == r'
-        ));
-        assert.ok(keybindings.some((entry) =>
-            entry.command === 'supervisor.console.executeCodeWithoutAdvancing' &&
-            entry.key === 'alt+enter' &&
-            entry.when === 'editorTextFocus && editorLangId == r'
-        ));
+        assert.ok(
+            keybindings.some(
+                (entry) =>
+                    entry.command === 'supervisor.console.executeCode' &&
+                    entry.key === 'ctrl+enter' &&
+                    entry.mac === 'cmd+enter' &&
+                    entry.when === 'editorTextFocus && editorLangId == r',
+            ),
+        );
+        assert.ok(
+            keybindings.some(
+                (entry) =>
+                    entry.command === 'supervisor.console.executeCodeWithoutAdvancing' &&
+                    entry.key === 'alt+enter' &&
+                    entry.when === 'editorTextFocus && editorLangId == r',
+            ),
+        );
     });
 
     test('keeps release files and packaging rules', () => {
@@ -228,7 +243,11 @@ suite('[Unit] R package manifest', () => {
         assert.match(vscodeIgnore, /webview\/node_modules\/\*\*/);
         assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'webview/package.json')));
         assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'resources/js/htmlwidget.js')));
-        assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'webview/src/lib/languages/r/rMonacoSupport.ts')));
+        assert.ok(
+            fs.existsSync(
+                path.join(path.resolve(__dirname, '../../..'), 'webview/src/lib/languages/r/rMonacoSupport.ts'),
+            ),
+        );
         assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'scripts/sync-supervisor-api.mjs')));
         assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'scripts/install-binaries.mjs')));
         assert.ok(fs.existsSync(path.join(path.resolve(__dirname, '../../..'), 'scripts/run-vscode-tests.mjs')));

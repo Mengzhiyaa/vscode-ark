@@ -10,13 +10,14 @@ const asWebviewUri = (filePath) => {
     return `https://file%2B.vscode-resource.vscode-cdn.net${normalized}`;
 };
 
-const appendScript = (src) => new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.addEventListener('load', () => resolve(undefined), { once: true });
-    script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
-    document.head.appendChild(script);
-});
+const appendScript = (src) =>
+    new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.addEventListener('load', () => resolve(undefined), { once: true });
+        script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+        document.head.appendChild(script);
+    });
 
 const appendStylesheet = (href) => {
     const link = document.createElement('link');

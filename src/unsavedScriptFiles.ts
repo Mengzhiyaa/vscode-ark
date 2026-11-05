@@ -11,14 +11,19 @@ export class UnsavedScriptFiles implements vscode.Disposable {
 
     async write(document: vscode.TextDocument): Promise<string> {
         const source = document.getText();
-        const base = path.basename(document.uri.path).replace(/[^\w.-]/g, '_').toLowerCase();
+        const base = path
+            .basename(document.uri.path)
+            .replace(/[^\w.-]/g, '_')
+            .toLowerCase();
         const name = `.supervisor-${base}-${randomUUID()}.R`;
-        const workspace = vscode.workspace.workspaceFolders?.find(folder => folder.uri.scheme === 'file')?.uri.fsPath;
+        const workspace = vscode.workspace.workspaceFolders?.find((folder) => folder.uri.scheme === 'file')?.uri.fsPath;
         let file = path.join(workspace ?? os.tmpdir(), name);
         try {
             await fs.writeFile(file, source, 'utf8');
         } catch (error) {
-            if (!workspace) { throw error; }
+            if (!workspace) {
+                throw error;
+            }
             file = path.join(os.tmpdir(), name);
             await fs.writeFile(file, source, 'utf8');
         }
@@ -31,7 +36,9 @@ export class UnsavedScriptFiles implements vscode.Disposable {
     }
 
     async finished(file: string): Promise<void> {
-        if (!this._files.delete(file)) { return; }
+        if (!this._files.delete(file)) {
+            return;
+        }
         try {
             await fs.rm(file, { force: true });
         } catch (error) {
@@ -41,6 +48,8 @@ export class UnsavedScriptFiles implements vscode.Disposable {
 
     dispose(): void {
         this._disposed = true;
-        for (const file of this._files) { void this.finished(file); }
+        for (const file of this._files) {
+            void this.finished(file);
+        }
     }
 }

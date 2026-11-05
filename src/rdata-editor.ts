@@ -9,9 +9,7 @@ type RDataKind = 'workspace' | 'object';
 export class RDataEditorProvider implements vscode.CustomReadonlyEditorProvider {
     static readonly viewType = 'vscode-ark.rdataLoader';
 
-    static register(
-        services: ILanguageContributionServices,
-    ): vscode.Disposable {
+    static register(services: ILanguageContributionServices): vscode.Disposable {
         return vscode.window.registerCustomEditorProvider(
             RDataEditorProvider.viewType,
             new RDataEditorProvider(services),
@@ -28,10 +26,7 @@ export class RDataEditorProvider implements vscode.CustomReadonlyEditorProvider 
         return { uri, dispose: () => undefined };
     }
 
-    async resolveCustomEditor(
-        document: vscode.CustomDocument,
-        webviewPanel: vscode.WebviewPanel,
-    ): Promise<void> {
+    async resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel): Promise<void> {
         webviewPanel.webview.options = { enableScripts: true };
         webviewPanel.webview.html = getConfirmHtml(path.basename(document.uri.fsPath), 'workspace');
         webviewPanel.webview.onDidReceiveMessage(async (message) => {
@@ -55,17 +50,11 @@ export class RDataEditorProvider implements vscode.CustomReadonlyEditorProvider 
 export class RdsEditorProvider implements vscode.CustomReadonlyEditorProvider {
     static readonly viewType = 'vscode-ark.rdsLoader';
 
-    static register(
-        services: ILanguageContributionServices,
-    ): vscode.Disposable {
-        return vscode.window.registerCustomEditorProvider(
-            RdsEditorProvider.viewType,
-            new RdsEditorProvider(services),
-            {
-                webviewOptions: { retainContextWhenHidden: false },
-                supportsMultipleEditorsPerDocument: false,
-            },
-        );
+    static register(services: ILanguageContributionServices): vscode.Disposable {
+        return vscode.window.registerCustomEditorProvider(RdsEditorProvider.viewType, new RdsEditorProvider(services), {
+            webviewOptions: { retainContextWhenHidden: false },
+            supportsMultipleEditorsPerDocument: false,
+        });
     }
 
     constructor(private readonly _services: ILanguageContributionServices) {}
@@ -74,10 +63,7 @@ export class RdsEditorProvider implements vscode.CustomReadonlyEditorProvider {
         return { uri, dispose: () => undefined };
     }
 
-    async resolveCustomEditor(
-        document: vscode.CustomDocument,
-        webviewPanel: vscode.WebviewPanel,
-    ): Promise<void> {
+    async resolveCustomEditor(document: vscode.CustomDocument, webviewPanel: vscode.WebviewPanel): Promise<void> {
         const fileName = path.basename(document.uri.fsPath);
         const defaultName = defaultRVariableName(document.uri.fsPath);
 
@@ -88,9 +74,8 @@ export class RdsEditorProvider implements vscode.CustomReadonlyEditorProvider {
                 return;
             }
 
-            const variableName = typeof message.varName === 'string' && message.varName.trim()
-                ? message.varName.trim()
-                : defaultName;
+            const variableName =
+                typeof message.varName === 'string' && message.varName.trim() ? message.varName.trim() : defaultName;
             webviewPanel.webview.html = getLoadingHtml(fileName, 'object', variableName);
             try {
                 const loadedName = await loadRdsFileWithVariable(this._services, document.uri, variableName);
@@ -109,12 +94,16 @@ function getConfirmHtml(fileName: string, kind: RDataKind, variableName?: string
     const description = isObject
         ? `Load <code>${escapeHtml(fileName)}</code> into your R session as:`
         : `Load all objects from <code>${escapeHtml(fileName)}</code> into your R session?`;
-    const input = isObject ? `
+    const input = isObject
+        ? `
         <input id="varName" value="${escapeHtml(variableName ?? 'r_object')}" spellcheck="false" />
         <div id="error"></div>
-    ` : '';
+    `
+        : '';
 
-    return page(heading, `
+    return page(
+        heading,
+        `
         <h2>${heading}</h2>
         <p>${description}</p>
         ${input}
@@ -136,28 +125,35 @@ function getConfirmHtml(fileName: string, kind: RDataKind, variableName?: string
                 vscode.postMessage({ type: 'load', varName: value });
             });
         </script>
-    `);
+    `,
+    );
 }
 
 function getLoadingHtml(fileName: string, kind: RDataKind, variableName?: string): string {
-    const message = kind === 'object'
-        ? `Loading <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>...`
-        : `Loading objects from <code>${escapeHtml(fileName)}</code>...`;
+    const message =
+        kind === 'object'
+            ? `Loading <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>...`
+            : `Loading objects from <code>${escapeHtml(fileName)}</code>...`;
     return page('Loading R Data', `<div class="spinner"></div><p>${message}</p>`);
 }
 
 function getSuccessHtml(fileName: string, kind: RDataKind, variableName?: string): string {
-    const message = kind === 'object'
-        ? `Loaded <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>.`
-        : `Loaded objects from <code>${escapeHtml(fileName)}</code>.`;
+    const message =
+        kind === 'object'
+            ? `Loaded <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>.`
+            : `Loaded objects from <code>${escapeHtml(fileName)}</code>.`;
     return page('R Data Loaded', `<h2 class="success">Loaded</h2><p>${message}</p>`);
 }
 
 function getErrorHtml(fileName: string, kind: RDataKind, error: unknown, variableName?: string): string {
-    const message = kind === 'object'
-        ? `Failed to load <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>.`
-        : `Failed to load <code>${escapeHtml(fileName)}</code>.`;
-    return page('Error Loading R Data', `<h2 class="error">Error</h2><p>${message}</p><pre>${escapeHtml(String(error))}</pre>`);
+    const message =
+        kind === 'object'
+            ? `Failed to load <code>${escapeHtml(fileName)}</code> as <code>${escapeHtml(variableName ?? '')}</code>.`
+            : `Failed to load <code>${escapeHtml(fileName)}</code>.`;
+    return page(
+        'Error Loading R Data',
+        `<h2 class="error">Error</h2><p>${message}</p><pre>${escapeHtml(String(error))}</pre>`,
+    );
 }
 
 function page(title: string, body: string): string {

@@ -24,13 +24,27 @@ export function redactLogMessage(message: string): string {
 export class RedactingLogOutputChannel implements vscode.LogOutputChannel {
     constructor(private readonly channel: vscode.LogOutputChannel) {}
 
-    get name(): string { return this.channel.name; }
-    get logLevel(): vscode.LogLevel { return this.channel.logLevel; }
-    get onDidChangeLogLevel(): vscode.Event<vscode.LogLevel> { return this.channel.onDidChangeLogLevel; }
-    append(value: string): void { this.channel.append(redactLogMessage(value)); }
-    appendLine(value: string): void { this.channel.appendLine(redactLogMessage(value)); }
-    replace(value: string): void { this.channel.replace(redactLogMessage(value)); }
-    clear(): void { this.channel.clear(); }
+    get name(): string {
+        return this.channel.name;
+    }
+    get logLevel(): vscode.LogLevel {
+        return this.channel.logLevel;
+    }
+    get onDidChangeLogLevel(): vscode.Event<vscode.LogLevel> {
+        return this.channel.onDidChangeLogLevel;
+    }
+    append(value: string): void {
+        this.channel.append(redactLogMessage(value));
+    }
+    appendLine(value: string): void {
+        this.channel.appendLine(redactLogMessage(value));
+    }
+    replace(value: string): void {
+        this.channel.replace(redactLogMessage(value));
+    }
+    clear(): void {
+        this.channel.clear();
+    }
     show(preserveFocus?: boolean): void;
     show(column?: vscode.ViewColumn, preserveFocus?: boolean): void;
     show(columnOrPreserveFocus?: vscode.ViewColumn | boolean, preserveFocus?: boolean): void {
@@ -40,22 +54,34 @@ export class RedactingLogOutputChannel implements vscode.LogOutputChannel {
             this.channel.show(preserveFocus);
         }
     }
-    hide(): void { this.channel.hide(); }
-    trace(message: string, ...args: unknown[]): void { this.channel.trace(redactLogMessage(message), ...redactArgs(args)); }
-    debug(message: string, ...args: unknown[]): void { this.channel.debug(redactLogMessage(message), ...redactArgs(args)); }
-    info(message: string, ...args: unknown[]): void { this.channel.info(redactLogMessage(message), ...redactArgs(args)); }
-    warn(message: string, ...args: unknown[]): void { this.channel.warn(redactLogMessage(message), ...redactArgs(args)); }
+    hide(): void {
+        this.channel.hide();
+    }
+    trace(message: string, ...args: unknown[]): void {
+        this.channel.trace(redactLogMessage(message), ...redactArgs(args));
+    }
+    debug(message: string, ...args: unknown[]): void {
+        this.channel.debug(redactLogMessage(message), ...redactArgs(args));
+    }
+    info(message: string, ...args: unknown[]): void {
+        this.channel.info(redactLogMessage(message), ...redactArgs(args));
+    }
+    warn(message: string, ...args: unknown[]): void {
+        this.channel.warn(redactLogMessage(message), ...redactArgs(args));
+    }
     error(message: string | Error, ...args: unknown[]): void {
         this.channel.error(
             typeof message === 'string' ? redactLogMessage(message) : redactError(message),
             ...redactArgs(args),
         );
     }
-    dispose(): void { this.channel.dispose(); }
+    dispose(): void {
+        this.channel.dispose();
+    }
 }
 
 function redactArgs(args: readonly unknown[]): unknown[] {
-    return args.map(argument => {
+    return args.map((argument) => {
         if (typeof argument === 'string') {
             return redactLogMessage(argument);
         }

@@ -42,15 +42,19 @@ function getCliHyperlinkEnvironment(): Record<string, string> {
 
 export function findReposConf(): string | undefined {
     const configDirs: string[] = [];
-    const userConfigDir = process.env.XDG_CONFIG_HOME ??
+    const userConfigDir =
+        process.env.XDG_CONFIG_HOME ??
         (process.platform === 'win32'
             ? process.env.APPDATA
-            : process.env.HOME ? path.join(process.env.HOME, '.config') : undefined);
+            : process.env.HOME
+              ? path.join(process.env.HOME, '.config')
+              : undefined);
     if (userConfigDir) {
         configDirs.push(userConfigDir);
     }
 
-    const systemConfigDirs = process.env.XDG_CONFIG_DIRS?.split(path.delimiter).filter(Boolean) ??
+    const systemConfigDirs =
+        process.env.XDG_CONFIG_DIRS?.split(path.delimiter).filter(Boolean) ??
         (process.platform === 'win32' ? [] : ['/etc/xdg']);
     configDirs.push(...systemConfigDirs);
     if (process.platform !== 'win32') {
@@ -69,19 +73,12 @@ export function findReposConf(): string | undefined {
     return undefined;
 }
 
-function setPixiEnvironmentVariables(
-    env: Record<string, string>,
-    environmentPath: string,
-): void {
+function setPixiEnvironmentVariables(env: Record<string, string>, environmentPath: string): void {
     prependPathEntry(env, [path.join(environmentPath, 'bin')]);
     env.PIXI_ENVIRONMENT_PATH = environmentPath;
 }
 
-function setSpeculativeCondaEnvVars(
-    env: Record<string, string>,
-    environmentPath: string,
-    condaExe?: string,
-): void {
+function setSpeculativeCondaEnvVars(env: Record<string, string>, environmentPath: string, condaExe?: string): void {
     env.CONDA_PREFIX = environmentPath;
     env.CONDA_DEFAULT_ENV = path.basename(environmentPath);
     env.CONDA_SHLVL = '1';
@@ -93,11 +90,7 @@ function setSpeculativeCondaEnvVars(
         env.CONDA_EXE = condaExe;
         const condaRoot = path.dirname(path.dirname(condaExe));
         env.CONDA_PYTHON_EXE = path.join(condaRoot, 'python.exe');
-        pathParts.push(
-            path.join(condaRoot, 'Scripts'),
-            condaRoot,
-            path.join(condaRoot, 'Library', 'bin'),
-        );
+        pathParts.push(path.join(condaRoot, 'Scripts'), condaRoot, path.join(condaRoot, 'Library', 'bin'));
     }
 
     pathParts.push(
@@ -247,8 +240,8 @@ export async function createJupyterKernelSpec(
         log.info('Using RET-provided environment variables');
     }
 
-    const hasRetEnvironmentVariables = !!rInstallation.environmentVariables &&
-        Object.keys(rInstallation.environmentVariables).length > 0;
+    const hasRetEnvironmentVariables =
+        !!rInstallation.environmentVariables && Object.keys(rInstallation.environmentVariables).length > 0;
     let startup_command: string | undefined = rInstallation.startupCommand;
 
     if (startup_command) {
@@ -291,10 +284,14 @@ export async function createJupyterKernelSpec(
     const startupFile = path.join(context.extensionPath, 'resources', 'scripts', 'startup.R');
     const argv = [
         kernelPath,
-        '--connection_file', '{connection_file}',
-        '--log', '{log_file}',
-        '--startup-file', startupFile,
-        '--session-mode', sessionMode,
+        '--connection_file',
+        '{connection_file}',
+        '--log',
+        '{log_file}',
+        '--startup-file',
+        startupFile,
+        '--session-mode',
+        sessionMode,
     ];
 
     if (profile) {
@@ -358,7 +355,7 @@ export async function createJupyterKernelSpec(
 
     log.debug(
         `Kernel spec created with ${argv.length} argument(s) and ` +
-        `${Object.keys(env).length} environment variable(s)`,
+            `${Object.keys(env).length} environment variable(s)`,
     );
     return kernelSpec;
 }

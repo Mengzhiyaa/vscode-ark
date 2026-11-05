@@ -6,15 +6,15 @@ export const TESTTHAT_TEST_FILE_GLOB = '**/tests/testthat/test*.[Rr]';
 
 export async function detectRPackage(): Promise<boolean> {
     const lines = await readDescriptionLines();
-    const packageLine = lines.find(line => /^Package\s*:/i.test(line));
-    const typeLine = lines.find(line => /^Type\s*:/i.test(line));
+    const packageLine = lines.find((line) => /^Package\s*:/i.test(line));
+    const typeLine = lines.find((line) => /^Type\s*:/i.test(line));
     const typeIsPackage = typeLine ? /package/i.test(typeLine) : true;
     return !!packageLine && typeIsPackage;
 }
 
 export async function getRPackageName(): Promise<string | undefined> {
     const lines = await readDescriptionLines();
-    const packageLine = lines.find(line => /^Package\s*:/i.test(line));
+    const packageLine = lines.find((line) => /^Package\s*:/i.test(line));
     return packageLine?.replace(/^Package\s*:\s*/i, '').trim() || undefined;
 }
 
@@ -29,7 +29,7 @@ export async function refreshRTestthatContexts(isRPackage = false): Promise<void
     let testthatHasTests = false;
 
     try {
-        if (!isRPackage && !await detectRPackage()) {
+        if (!isRPackage && !(await detectRPackage())) {
             return;
         }
 
@@ -53,9 +53,15 @@ export async function setRContexts(): Promise<vscode.Disposable> {
         const watcher = vscode.workspace.createFileSystemWatcher(pattern);
         disposables.push(
             watcher,
-            watcher.onDidCreate(() => { void refreshRContexts(); }),
-            watcher.onDidChange(() => { void refreshRContexts(); }),
-            watcher.onDidDelete(() => { void refreshRContexts(); }),
+            watcher.onDidCreate(() => {
+                void refreshRContexts();
+            }),
+            watcher.onDidChange(() => {
+                void refreshRContexts();
+            }),
+            watcher.onDidDelete(() => {
+                void refreshRContexts();
+            }),
         );
     }
 

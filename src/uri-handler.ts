@@ -2,9 +2,7 @@ import * as vscode from 'vscode';
 import type { ILanguageContributionServices } from './types/supervisor-api';
 import { executeRCode } from './rExecution';
 
-export function registerUriHandler(
-    services: ILanguageContributionServices,
-): vscode.Disposable {
+export function registerUriHandler(services: ILanguageContributionServices): vscode.Disposable {
     return vscode.window.registerUriHandler({
         handleUri: async (uri) => {
             if (uri.path !== '/cli') {

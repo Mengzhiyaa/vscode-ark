@@ -28,15 +28,11 @@ export default defineConfig(({ mode }) => ({
     },
     resolve: {
         alias: {
-            '$lib': resolve(__dirname, 'src/lib'),
+            $lib: resolve(__dirname, 'src/lib'),
         },
     },
     optimizeDeps: {
-        include: [
-            'monaco-editor/esm/vs/editor/edcore.main',
-            'vscode-textmate',
-            'vscode-oniguruma',
-        ],
+        include: ['monaco-editor/esm/vs/editor/edcore.main', 'vscode-textmate', 'vscode-oniguruma'],
     },
     assetsInclude: ['**/*.wasm'],
 }));
