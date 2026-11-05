@@ -6,4 +6,13 @@ import type { LocatorMetadata } from "./LocatorMetadata";
 import type { RInstallationKind } from "./RInstallationKind";
 import type { RVersionsOverlay } from "./RVersionsOverlay";
 
-export type RInstallation = { displayName: string | null, name: string | null, executable: string | null, kind: RInstallationKind | null, version: string | null, home: string | null, manager: EnvManager | null, arch: Architecture | null, knownExecutables: Array<string> | null, symlinks: Array<string> | null, discoveredBy: Array<DiscoverySource>, locatorMetadata: LocatorMetadata | null, rversionsOverlay: RVersionsOverlay | null, scriptPath: string | null, startupCommand: string | null, environmentVariables: { [key in string]?: string } | null, orthogonal: boolean | null, error: string | null, };
+export type RInstallation = { 
+/**
+ * A user-facing label. Custom labels supplied by external sources take
+ * precedence over labels derived from kind, name, and version.
+ */
+displayName: string | null, 
+/**
+ * The environment name, primarily for Conda and Pixi installations.
+ */
+name: string | null, executable: string | null, kind: RInstallationKind | null, version: string | null, home: string | null, manager: EnvManager | null, arch: Architecture | null, knownExecutables: Array<string> | null, symlinks: Array<string> | null, discoveredBy: Array<DiscoverySource>, locatorMetadata: LocatorMetadata | null, rversionsOverlay: RVersionsOverlay | null, scriptPath: string | null, startupCommand: string | null, environmentVariables: { [key in string]?: string } | null, orthogonal: boolean | null, error: string | null, };

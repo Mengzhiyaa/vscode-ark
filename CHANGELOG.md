@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Upgraded RET to `0.1.4`.
 - Added `npm run update:ark` to resolve, verify, install, and record the highest
   available Ark release version.
 - Upgraded the bundled Ark kernel to `0.1.252+486.d0569cc`.
