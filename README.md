@@ -1,15 +1,44 @@
 # vscode-ark
 
 Standalone R language extension for VS Code, built on top of the local
-`ark.vscode-supervisor` framework extension.
+`mengzhiya.vscode-supervisor` framework extension.
+
+## R startup and data import
+
+Set `ark.r.path` in workspace settings to prefer an R executable over the
+previously used interpreter. An active console stays connected. Discovery
+alone does not start R. With automatic startup enabled, opening an R file
+or a project containing R files can start a console. Trusted workspaces
+also discover R in `.pixi/envs` when a folder opens or joins the workspace.
+
+Choose **Import Data** on a JSON, SAS7BDAT, or XPT file to generate R code.
+The generated script uses `jsonlite` for JSON and `haven` for SAS files.
+Install the corresponding package in the selected R environment before
+running the script. These formats skip the DuckDB table preview.
 
 ## Development
+
+To test a local RET build, run `cargo build --locked --release -p ret` in
+`../r-environment-tools`. Set `ark.ret.path` in user settings to the absolute
+path of `target/release/ret` (`ret.exe` on Windows) and reload the window.
+This keeps the local build in use across bundled binary reinstalls.
+Clear the setting to return to the bundled version.
+
+RET caches probe results in the extension's global storage under `ret-cache`.
+Concurrent refreshes share one stream. The R selector waits for a complete
+inventory before applying path preferences and removing duplicates. The Ark
+log records the first notification, request duration and selector readiness.
+A request that exceeds 60 seconds closes the connection. The next request
+starts and configures a new server.
 
 - Install dependencies with `npm install`.
 - Format the repository with `npm run format`, or check formatting without writing files with `npm run format:check`.
   Formatting uses [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) and covers the extension and `webview/`.
   It respects `.gitignore` and excludes generated protocol types, the copied Supervisor API, and generated grammars.
 - Sync the supervisor public API types with `npm run sync:supervisor-api -- ../vscode-supervisor`.
+- Check the RET protocol with `npm run verify:ret-protocol` and regenerate types with
+  `npm run sync:ret-protocol`. Both use `../r-environment-tools` by default.
+  Set `RET_REPO_PATH` to use another checkout.
 - Build the R Monaco support bundle with `npm run build:webview`.
 - Build the extension bundle with `npm run build`.
 - Compile the test bundle with `npm run compile-tests`.
