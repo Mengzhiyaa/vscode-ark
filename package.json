@@ -63,16 +63,25 @@
   "positron": {
     "minimumRVersion": "4.2.0",
     "binaryDependencies": {
-      "ark": "ark-0.1.252-355-f1af004",
-      "ret": "v0.1.4"
+      "ark": "ark-0.1.252-530-ad52e79",
+      "ret": "v0.1.5"
     },
     "binaryChecksums": {
+      "ret": {
+        "darwin-arm64": "sha256:685e77dab044ca7fbe25cc19f5c584e79f5fb12e205308c3d10954989d7f9801",
+        "darwin-x64": "sha256:a52db09b1cd82974b434a302e82499d1b59fbab16f3547512943d0b1049e3b87",
+        "linux-arm64": "sha256:0729736cb1760482b13b6e4766f5c8795b6d163ce192bb0a4d486725e6eb2f79",
+        "linux-x64": "sha256:cd6e76131dd27d21211cfe8e5f66d94de3dd2803912738957dcb9bb25ee20bd9",
+        "windows-arm64": "sha256:5426df1a584bfeed1d75439035d380a28eec446ab1eb2b32b9ec831961c52e2c",
+        "windows-x64": "sha256:ff1584860b732e2d07f6d57982da79c9c4296b22c73f5ae451da6577f4906254"
+      },
       "ark": {
-        "darwin-universal": "sha256:46604503784f39793b0f15eb43be5c7538cffe0d67e43686cba78124bf1f9a19",
-        "linux-arm64": "sha256:90601f318d985a56cce69a25d9e3a541386d7d12de20a66b923741dc0e1905a5",
-        "linux-x64": "sha256:494c6c8462a61730bd6b2e7ad2ca64b1d0f1807656a88522b8710ca3cff40152",
-        "windows-arm64": "sha256:92f8bba5ae53d9b6319e370ceba23da2d1a6e9aeffe4b428187b41b7fd39dc4f",
-        "windows-x64": "sha256:e954a72401403dd84bad8031a122d7309079d31d2cfc5d70a45ad9b85194f1c8"
+        "darwin-arm64": "sha256:d0a78063c1cb56a21a3c8e8de32d5a45f89cb8ebd713b9028f2ecfa06215bedd",
+        "darwin-x64": "sha256:fda211320958fc82613ade3881424aac43bedf90f4da87ebc89744f37a3f8ecb",
+        "linux-arm64": "sha256:9aed88e336164ca408f1881a5b61d4d7a3874cb36fa4e2f66aae10c6ad87fc3b",
+        "linux-x64": "sha256:8c191e1c44328e2b9ab2f869657bd70fb3a008f705314670d134f624e8a44d12",
+        "windows-arm64": "sha256:e31dffc17f4a91e2f9638e898d909fd244107b1daf1ad05e610b9b2f6b99e16f",
+        "windows-x64": "sha256:5843325343a8e5c41f28121e85c1183ed49c063169b30a28484d86d5bbeb774a"
       }
     }
   },
@@ -487,11 +496,17 @@
     "configuration": {
       "title": "Ark",
       "properties": {
+        "ark.ret.path": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to the R Environment Tools (RET) executable. Leave empty to use the bundled binary. Reload the window after changing this setting."
+        },
         "ark.r.path": {
           "type": "string",
           "scope": "machine-overridable",
           "default": "",
-          "description": "Path to R binary (e.g., /usr/local/bin/R). Leave empty to use RET-based auto-detection."
+          "description": "Path to the R binary preferred over the last interpreter used in this workspace. Leave empty for automatic discovery."
         },
         "ark.r.testing": {
           "type": "boolean",

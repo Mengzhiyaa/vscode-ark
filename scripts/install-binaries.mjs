@@ -12,7 +12,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const args = process.argv.slice(2);
 const packageJsonPath = path.join(repoRoot, 'package.json');
 const ARK_RELEASES_API = 'https://api.github.com/repos/posit-dev/positron-ark/releases?per_page=100';
-const ARK_CHECKSUM_PLATFORMS = ['darwin-universal', 'linux-arm64', 'linux-x64', 'windows-arm64', 'windows-x64'];
+const ARK_CHECKSUM_PLATFORMS = [
+    'darwin-arm64',
+    'darwin-x64',
+    'linux-arm64',
+    'linux-x64',
+    'windows-arm64',
+    'windows-x64',
+];
 
 function parseArgs() {
     let latestArk = false;
@@ -129,7 +136,6 @@ const BINARY_CONFIGS = {
         },
         archiveType: 'zip',
         installDir: 'resources/ark',
-        platformOverride: (platform) => (platform.startsWith('darwin') ? 'darwin-universal' : platform),
     },
     ret: {
         repo: 'Mengzhiyaa/r-environment-tools',

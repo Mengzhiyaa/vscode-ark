@@ -79,9 +79,20 @@ suite('[Unit] R package manifest', () => {
         assert.strictEqual(packageJson.homepage, 'https://github.com/Mengzhiyaa/vscode-ark#readme');
         assert.strictEqual(packageJson.bugs?.url, 'https://github.com/Mengzhiyaa/vscode-ark/issues');
         assert.deepStrictEqual(packageJson.workspaces, ['webview']);
-        assert.strictEqual(packageJson.positron?.binaryDependencies?.ark, 'ark-0.1.252-355-f1af004');
-        assert.strictEqual(packageJson.positron?.binaryDependencies?.ret, 'v0.1.4');
-        assert.match(packageJson.positron?.binaryChecksums?.ark?.['linux-x64'] ?? '', /^sha256:[0-9a-f]{64}$/);
+        assert.strictEqual(packageJson.positron?.binaryDependencies?.ark, 'ark-0.1.252-530-ad52e79');
+        assert.strictEqual(packageJson.positron?.binaryDependencies?.ret, 'v0.1.5');
+        assert.strictEqual(packageJson.contributes?.configuration?.properties?.['ark.ret.path']?.scope, 'machine');
+        for (const platform of [
+            'darwin-arm64',
+            'darwin-x64',
+            'linux-arm64',
+            'linux-x64',
+            'windows-arm64',
+            'windows-x64',
+        ]) {
+            assert.match(packageJson.positron?.binaryChecksums?.ark?.[platform] ?? '', /^sha256:[0-9a-f]{64}$/);
+            assert.match(packageJson.positron?.binaryChecksums?.ret?.[platform] ?? '', /^sha256:[0-9a-f]{64}$/);
+        }
         assert.ok(packageJson.devDependencies?.['@vscode/vsce']);
         assert.ok(packageJson.devDependencies?.ovsx);
         assert.strictEqual(packageJson.scripts?.['vsce:package'], 'vsce package');
@@ -228,7 +239,7 @@ suite('[Unit] R package manifest', () => {
         }
 
         assert.match(readme, /Standalone R language extension/i);
-        assert.match(readme, /ark\.vscode-supervisor/);
+        assert.match(readme, /mengzhiya\.vscode-supervisor/);
         assert.match(readme, /VSCE_PAT/);
         assert.match(readme, /OVSX_PAT/);
         assert.match(vscodeIgnore, /!LICENSE\.txt/);
