@@ -5,8 +5,10 @@ import https from 'https';
 import os from 'os';
 import path from 'path';
 import process from 'process';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import { pipeline } from 'stream/promises';
 import { fileURLToPath } from 'url';
+import JSZip from 'jszip';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -290,8 +292,6 @@ async function resolveLatestArkRelease() {
 
 function download(url, destination) {
     return new Promise((resolve, reject) => {
-        const output = fs.createWriteStream(destination);
-
         const request = (currentUrl, redirectCount) => {
             if (redirectCount > 5) {
                 reject(new Error(`Too many redirects for ${url}`));
@@ -318,11 +318,7 @@ function download(url, destination) {
                         return;
                     }
 
-                    response.pipe(output);
-                    output.on('finish', () => {
-                        output.close();
-                        resolve();
-                    });
+                    pipeline(response, fs.createWriteStream(destination)).then(resolve, reject);
                 })
                 .on('error', reject);
         };
@@ -331,24 +327,26 @@ function download(url, destination) {
     });
 }
 
-function extractArchive(archivePath, archiveType, destination) {
+async function extractBinary(archivePath, archiveType, destination, executableName) {
     fs.mkdirSync(destination, { recursive: true });
 
     switch (archiveType) {
-        case 'zip':
-            if (process.platform === 'win32') {
-                execSync(
-                    `powershell -NoProfile -Command "Expand-Archive -Path '${archivePath}' -DestinationPath '${destination}' -Force"`,
-                    { stdio: 'pipe' },
-                );
-                return;
+        case 'zip': {
+            // Read the kernel directly so Windows packaging does not depend on Expand-Archive.
+            const zip = await JSZip.loadAsync(await fs.promises.readFile(archivePath));
+            const entry = Object.values(zip.files).find(
+                (file) => !file.dir && path.posix.basename(file.name) === executableName,
+            );
+            if (!entry) {
+                return undefined;
             }
-
-            execSync(`unzip -o -q "${archivePath}" -d "${destination}"`, { stdio: 'pipe' });
-            return;
+            const output = path.join(destination, executableName);
+            await pipeline(entry.nodeStream(), fs.createWriteStream(output));
+            return output;
+        }
         case 'tar.gz':
-            execSync(`tar -xzf "${archivePath}" -C "${destination}"`, { stdio: 'pipe' });
-            return;
+            execFileSync('tar', ['-xzf', archivePath, '-C', destination], { stdio: 'pipe' });
+            return findFile(destination, executableName);
         default:
             throw new Error(`Unsupported archive type: ${archiveType}`);
     }
@@ -389,11 +387,9 @@ async function installBinary(name, config, version, platform, checksums) {
         console.log(`Downloading ${downloadUrl}`);
         await download(downloadUrl, archivePath);
         verifyChecksum(archivePath, checksums?.[name]?.[effectivePlatform]);
-        extractArchive(archivePath, config.archiveType, extractDir);
-
-        const extractedBinary = findFile(extractDir, executableName);
+        const extractedBinary = await extractBinary(archivePath, config.archiveType, extractDir, executableName);
         if (!extractedBinary) {
-            throw new Error(`Could not find ${executableName} in extracted archive`);
+            throw new Error(`Could not find ${executableName} in ${archiveFile}`);
         }
 
         fs.mkdirSync(installDir, { recursive: true });
