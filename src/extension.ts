@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { disposeNativeRFinder } from './runtime/native-r-finder';
 import type { ISupervisorFrameworkApi } from './types/supervisor-api';
 import { registerArkDebugAdapterFactory } from './debugger';
 import { RLanguageContribution } from './rLanguageContribution';
@@ -67,6 +68,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
 }
 
-export function deactivate(): void {
-    return;
+export function deactivate(): Promise<void> {
+    return disposeNativeRFinder();
 }

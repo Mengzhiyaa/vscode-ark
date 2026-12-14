@@ -37,8 +37,10 @@ import { RRuntimeManager } from './runtime-manager';
 import { RSessionManager } from './session-manager';
 import { quoteRString, RuntimeCodeExecutionModeValue, RuntimeErrorBehaviorValue } from './rExecution';
 import {
+    deduplicateRInstallations,
     formatRuntimeName,
     getBestRInstallation,
+    getConfiguredInstallation,
     getRDiscoveryRootSignature,
     isRRuntimeCacheable,
     promptForRPath,
@@ -55,7 +57,7 @@ import {
     RInstallation,
     type RInstallationSource,
 } from './runtime/r-installation';
-import { getNativeRFinder } from './runtime/native-r-finder';
+import { getNativeRFinder, type NativeRFinder } from './runtime/native-r-finder';
 
 const RUNTIME_STARTUP_BEHAVIOR = {
     Immediate: 'immediate' as LanguageRuntimeStartupBehavior,
@@ -182,7 +184,7 @@ function getSourceFromStoredMetadata(
     installation: Pick<RInstallation, 'packagerMetadata'>,
     fallbackSource: RInstallationSource,
 ): RInstallationSource {
-    if (!installation.packagerMetadata) {
+    if (fallbackSource === 'configured' || !installation.packagerMetadata) {
         return fallbackSource;
     }
 
@@ -277,6 +279,11 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
     readonly languageId = R_LANGUAGE_ID;
     readonly languageName = 'R';
     readonly lspFactory: RLanguageLspFactory;
+    readonly workspaceRecommendationBehavior = RUNTIME_STARTUP_BEHAVIOR.Immediate;
+    private readonly _discovered = new vscode.EventEmitter<RInstallation>();
+    readonly onDidDiscoverInstallation = this._discovered.event;
+    private readonly _removed = new vscode.EventEmitter<{ runtimeId: string }>();
+    readonly onDidRemoveRuntime = this._removed.event;
 
     constructor(
         private readonly _extensionContext: vscode.ExtensionContext,
@@ -293,11 +300,73 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
         const languageLogChannel = this._languageLogChannel ?? logChannel;
         const finder = getNativeRFinder(context.extensionPath, languageLogChannel, context);
         setNativeRFinder(finder);
+        context.subscriptions.push(this._discovered, this._removed);
         if (finder.available) {
+            context.subscriptions.push(this.watchWorkspacePixi(finder, languageLogChannel));
             languageLogChannel.info('[R] Native R Environment Tools (RET) discovery initialized');
         } else {
             languageLogChannel.info('[R] RET binary not available; automatic discovery disabled');
         }
+    }
+
+    /** Workspace Pixi environments are intentionally absent from the global discovery cache. */
+    watchWorkspacePixi(
+        finder: Pick<NativeRFinder, 'find'>,
+        log: vscode.LogOutputChannel,
+        workspace: Pick<
+            typeof vscode.workspace,
+            'isTrusted' | 'workspaceFolders' | 'onDidGrantWorkspaceTrust' | 'onDidChangeWorkspaceFolders'
+        > = vscode.workspace,
+    ): vscode.Disposable {
+        const folders = new Map<string, Set<string>>();
+        const scan = async (folder: vscode.WorkspaceFolder) => {
+            const root = folder.uri.fsPath;
+            if (!workspace.isTrusted || folders.has(root)) {
+                return;
+            }
+            const ids = new Set<string>();
+            folders.set(root, ids);
+            const envs = path.join(root, '.pixi', 'envs');
+            try {
+                if (!(await fs.promises.stat(envs)).isDirectory() || folders.get(root) !== ids) {
+                    return;
+                }
+                const environments = await finder.find(envs);
+                if (folders.get(root) !== ids) {
+                    return;
+                }
+                const installations = environments
+                    .map(convertNativeEnvToRInstallation)
+                    .filter((item): item is RInstallation => !!item?.usable && item.source === 'pixi');
+                for (const installation of deduplicateRInstallations(installations)) {
+                    if (installation.default) {
+                        installation.current = true;
+                        installation.source = 'configured';
+                    }
+                    ids.add(createRuntimeId(installation.binpath, installation.version));
+                    this._discovered.fire(installation);
+                }
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                    log.warn(`[R] Pixi discovery failed for ${root}: ${error}`);
+                }
+            }
+        };
+        const scanAll = () => workspace.workspaceFolders?.forEach((folder) => void scan(folder));
+        const listeners = vscode.Disposable.from(
+            workspace.onDidGrantWorkspaceTrust(scanAll),
+            workspace.onDidChangeWorkspaceFolders(({ removed, added }) => {
+                for (const folder of removed) {
+                    const ids = folders.get(folder.uri.fsPath);
+                    folders.delete(folder.uri.fsPath);
+                    ids?.forEach((runtimeId) => this._removed.fire({ runtimeId }));
+                }
+                added.forEach((folder) => void scan(folder));
+            }),
+            new vscode.Disposable(() => folders.clear()),
+        );
+        scanAll();
+        return listeners;
     }
 
     private _toRuntimeMetadata(
@@ -317,11 +386,10 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
             languageName: this.languageName,
             languageVersion: installation.version,
             base64EncodedIconSvg: loadDefaultRIconBase64(this._extensionContext, logChannel),
-            startupBehavior: installation.current
-                ? RUNTIME_STARTUP_BEHAVIOR.Immediate
-                : RUNTIME_STARTUP_BEHAVIOR.Implicit,
+            startupBehavior: RUNTIME_STARTUP_BEHAVIOR.Implicit,
             sessionLocation: RUNTIME_SESSION_LOCATION.Workspace,
             cacheable: isRRuntimeCacheable(installation),
+            workspacePinned: installation.source === 'configured',
             extraRuntimeData: getMetadataExtra(installation),
         };
     }
@@ -427,11 +495,31 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
         return this._toRuntimeMetadata(installation);
     }
 
+    async pinnedWorkspaceRuntime(): Promise<LanguageRuntimeMetadata | undefined> {
+        const log = this._languageLogChannel ?? createValidationLogChannel();
+        const installation = await getConfiguredInstallation(log);
+        return installation && this._toRuntimeMetadata(installation, log);
+    }
+
     async shouldRecommendForWorkspace(): Promise<boolean> {
         const globs = ['**/*.R', '**/*.Rmd', '.Rprofile', 'renv.lock', '.Rbuildignore', '.Renviron', '*.Rproj'];
 
         const glob = `{${globs.join(',')}}`;
-        return (await vscode.workspace.findFiles(glob, '**/node_modules/**', 1)).length > 0;
+        const cancellation = new vscode.CancellationTokenSource();
+        const timer = setTimeout(() => cancellation.cancel(), 2000);
+        try {
+            const exclude = '**/{node_modules,.git,.pixi,.venv,venv,.virtualenv,renv,.Rproj.user}/**';
+            const files = await vscode.workspace.findFiles(glob, exclude, 1, cancellation.token);
+            return files.length > 0;
+        } catch (error) {
+            if (cancellation.token.isCancellationRequested) {
+                return false;
+            }
+            throw error;
+        } finally {
+            clearTimeout(timer);
+            cancellation.dispose();
+        }
     }
 
     getDiscoveryRootSignature() {
@@ -466,7 +554,6 @@ export class RBinaryProvider implements IBinaryProvider {
                 },
                 archiveType: 'zip',
                 installDir: path.join(this._extensionContext.extensionPath, 'resources', 'ark'),
-                platformOverride: (platform) => (platform.startsWith('darwin') ? 'darwin-universal' : platform),
             },
         };
 

@@ -170,6 +170,8 @@ export interface LanguageRuntimeMetadata {
     sessionLocation?: LanguageRuntimeSessionLocation;
     startupBehavior: LanguageRuntimeStartupBehavior;
     cacheable?: boolean;
+    /** Explicitly selected by the workspace, ahead of previous session history. */
+    workspacePinned?: boolean;
     extraRuntimeData?: unknown;
 }
 /**
@@ -308,7 +310,7 @@ export interface ILanguageConsoleLspConfiguration {
     readonly settings?: Readonly<Record<string, unknown>>;
     /** Vetted server commands; never interpreted as VS Code commands. */
     readonly allowedCommands?: readonly string[];
-    /** Use runtime completion when the Console server returns no suggestions. Defaults to true. */
+    /** Enable runtime completion when the Console LSP has no completion provider. Defaults to true. */
     readonly kernelCompletionFallback?: boolean;
 }
 export interface ILanguageLspFactory {
@@ -343,6 +345,10 @@ export interface ILanguageRuntimeProvider<TInstallation = unknown> {
      */
     setWorkingDirectory?(session: ILanguageRuntimeSession, workingDirectory: string): Promise<void>;
     shouldRecommendForWorkspace?(): Promise<boolean>;
+    /** Applies only to a positive workspace recommendation, never to cached discovery. */
+    readonly workspaceRecommendationBehavior?: LanguageRuntimeStartupBehavior;
+    /** Resolve an explicitly configured interpreter before starting a saved affiliation. */
+    pinnedWorkspaceRuntime?(): Promise<LanguageRuntimeMetadata | undefined>;
     getDiscoveryRootSignature?(): Promise<RuntimeRootSignature>;
     getSessionIdPrefix?(sessionMode: LanguageSessionMode): string;
     /** Publishes installations discovered after the initial enumeration settles. */
@@ -456,6 +462,8 @@ export interface RuntimeClearOutputMessage extends RuntimeProtocolMessage {
 export interface RuntimeUpdateOutputMessage extends RuntimeProtocolMessage {
     kind: string;
     data: Record<string, unknown>;
+    /** MIME-specific display metadata supplied with this update. */
+    outputMetadata?: Record<string, unknown>;
     output_id: string;
 }
 export interface RuntimeIPyWidgetMessage extends RuntimeProtocolMessage {

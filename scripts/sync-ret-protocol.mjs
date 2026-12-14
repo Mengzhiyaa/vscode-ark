@@ -10,10 +10,7 @@ const repoRoot = path.resolve(scriptDir, '..');
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
 const sourceRootArg = args.find((arg) => !arg.startsWith('--'));
-const sourceRepoRoot = path.resolve(
-    repoRoot,
-    sourceRootArg ?? process.env.RET_REPO_PATH ?? '../../../python-environment-tools/r-environment-tools',
-);
+const sourceRepoRoot = path.resolve(repoRoot, sourceRootArg ?? process.env.RET_REPO_PATH ?? '../r-environment-tools');
 
 const targetDir = path.join(repoRoot, 'src', 'generated', 'ret-protocol');
 
@@ -78,7 +75,7 @@ try {
                     'src/generated/ret-protocol is out of sync with RET protocol types.',
                     `Source: ${sourceRepoRoot}`,
                     `Target: ${targetDir}`,
-                    'Run `npm run sync:ret-protocol -- ../../../python-environment-tools/r-environment-tools` to update it.',
+                    'Run `npm run sync:ret-protocol` to update it.',
                 ].join('\n'),
             );
         }

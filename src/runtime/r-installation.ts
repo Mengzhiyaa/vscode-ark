@@ -189,7 +189,7 @@ export class RInstallation {
         this.environmentVariables = options.environmentVariables ? { ...options.environmentVariables } : undefined;
         this.packagerMetadata =
             options.packagerMetadata ?? convertLocatorMetadataToPackagerMetadata(options.locatorMetadata);
-        this.default = isConfiguredDefaultRPath(options.binpath);
+        this.default = isConfiguredDefaultRPath(options.binpath, this.packagerMetadata);
         this.orthogonal = options.orthogonal ?? computeOrthogonality(options.homepath);
         this.supported = options.supported ?? isVersionGreaterThanOrEqual(this.version, MINIMUM_R_VERSION);
         this.reasonRejected = options.reasonRejected ?? null;
@@ -522,7 +522,7 @@ export function convertNativeEnvToRInstallation(env: NativeREnvInfo): RInstallat
             knownExecutables: env.knownExecutables ? [...env.knownExecutables] : undefined,
             symlinks: env.symlinks ? [...env.symlinks] : undefined,
             discoveredBy: env.discoveredBy ? [...env.discoveredBy] : undefined,
-            locatorMetadata: env.locatorMetadata,
+            locatorMetadata,
             rversionsOverlay: env.rversionsOverlay ? { ...env.rversionsOverlay } : undefined,
             scriptPath: env.scriptPath ?? undefined,
             startupCommand: env.startupCommand ?? undefined,
@@ -680,8 +680,25 @@ export function getPackagerMetadataFromNativeEnv(env: NativeREnvInfo): PackagerM
 }
 
 export function getLocatorMetadataFromNativeEnv(env: NativeREnvInfo): LocatorMetadata | undefined {
-    if (env.locatorMetadata) {
-        return env.locatorMetadata;
+    // RET 0.1.4 serializes enum fields in snake_case. Persisted sessions can
+    // contain either that wire shape or the generated camelCase shape.
+    const metadata = env.locatorMetadata;
+    if (metadata) {
+        if (metadata.type === 'pixi' && 'environment_path' in metadata) {
+            return {
+                type: 'pixi',
+                environmentPath: metadata.environment_path,
+                manifestPath: metadata.manifest_path,
+                environmentName: metadata.environment_name,
+            };
+        }
+        if (metadata.type === 'conda' && 'environment_path' in metadata) {
+            return { type: 'conda', environmentPath: metadata.environment_path };
+        }
+        if (metadata.type === 'module' && 'module_name' in metadata) {
+            return { type: 'module', moduleName: metadata.module_name, startupCommand: metadata.startup_command };
+        }
+        return metadata;
     }
 
     if (!env.executable) {
@@ -862,13 +879,13 @@ function inferRScriptPath(rBinPath: string): string {
     return path.join(binDirectory, 'Rscript');
 }
 
-function isConfiguredDefaultRPath(rBinPath: string): boolean {
+function isConfiguredDefaultRPath(rBinPath: string, metadata?: PackagerMetadata): boolean {
     const configuredPath = vscode.workspace.getConfiguration('ark').get<string>('r.path');
     if (!configuredPath) {
         return false;
     }
 
-    return arePathsSame(configuredPath, rBinPath);
+    return matchesRBinaryPath(configuredPath, rBinPath, metadata);
 }
 
 function computeOrthogonality(homepath: string): boolean {
@@ -879,7 +896,15 @@ function computeOrthogonality(homepath: string): boolean {
     return !/R[.]framework\/Resources$/.test(homepath);
 }
 
-function arePathsSame(left: string, right: string): boolean {
+export function matchesRBinaryPath(left: string, right: string, metadata?: PackagerMetadata): boolean {
+    // Different Pixi environments may symlink their R binaries to one shared executable.
+    if (metadata && isPixiMetadata(metadata)) {
+        const relative = path.relative(metadata.environmentPath, left);
+        if (relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+            return false;
+        }
+    }
+
     const normalizePath = (targetPath: string): string => {
         try {
             return fs.realpathSync(targetPath);

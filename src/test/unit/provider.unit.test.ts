@@ -7,8 +7,10 @@ import * as providerRetModule from '../../runtime/provider-ret';
 import * as rInstallationModule from '../../runtime/r-installation';
 import {
     computeRootSignatureEntries,
+    deduplicateRInstallations,
     discoverRInstallations,
     getBestRInstallation,
+    getConfiguredInstallation,
     isRRuntimeCacheable,
 } from '../../runtime/provider';
 import { ReasonDiscovered, RInstallation } from '../../runtime/r-installation';
@@ -117,6 +119,24 @@ suite('[Unit] provider discovery', () => {
         assert.deepStrictEqual(discovered, []);
     });
 
+    test('discards a partial inventory on RET failure', async () => {
+        (providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder }).hasNativeRFinder = () =>
+            true;
+        (
+            providerRetModule as { discoverRetInstallations: typeof providerRetModule.discoverRetInstallations }
+        ).discoverRetInstallations = async function* () {
+            yield new RInstallation({
+                displayName: 'RET R',
+                binpath: '/opt/R/4.4.1/bin/R',
+                homepath: '/opt/R/4.4.1/lib/R',
+                version: '4.4.1',
+                source: 'system',
+            });
+            throw new Error('RET disconnected');
+        };
+        assert.deepStrictEqual(await discoverRInstallations(makeLogChannel()), []);
+    });
+
     test('uses RET discovery results when available', async () => {
         const retInstallation = new RInstallation({
             displayName: 'RET R',
@@ -175,6 +195,87 @@ suite('[Unit] provider discovery', () => {
         assert.deepStrictEqual(discovered, []);
 
         fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    test('prefers the configured R with its RET environment and startup command', async () => {
+        const configured = process.execPath;
+        restoreConfiguration?.();
+        restoreConfiguration = stubArkConfiguration({ 'r.path': configured });
+        const installed = new RInstallation({
+            binpath: configured,
+            homepath: path.dirname(configured),
+            version: '4.4.1',
+            current: true,
+            startupCommand: 'conda activate r-env',
+            environmentVariables: { R_LIBS: '/workspace/library' },
+        });
+        const pin = await getConfiguredInstallation(makeLogChannel(), [installed]);
+        assert.strictEqual(pin?.source, 'configured');
+        assert.strictEqual(pin?.startupCommand, installed.startupCommand);
+        assert.strictEqual(pin?.environmentVariables?.R_LIBS, '/workspace/library');
+    });
+
+    test('pins only the selected Pixi environment when two share an executable', function () {
+        if (process.platform === 'win32') {
+            this.skip();
+        }
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ark-linked-pixi-'));
+        try {
+            const binary = (name: string) => path.join(root, name, 'bin', 'R');
+            restoreConfiguration?.();
+            restoreConfiguration = stubArkConfiguration({ 'r.path': binary('selected') });
+            const installations = ['other', 'selected'].map((name) => {
+                fs.mkdirSync(path.dirname(binary(name)), { recursive: true });
+                fs.symlinkSync(process.execPath, binary(name));
+                return new RInstallation({
+                    version: '4.4.1',
+                    binpath: binary(name),
+                    homepath: path.join(root, name, 'lib', 'R'),
+                    packagerMetadata: { kind: 'pixi', environmentPath: path.join(root, name) },
+                });
+            });
+            const results = deduplicateRInstallations(installations);
+            assert.deepStrictEqual(
+                results.map((item) => item.default),
+                [false, true],
+            );
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    test('normalizes RET wire metadata and lists each Pixi environment once', () => {
+        const makePixi = (name: string, suffix: string) => {
+            const prefix = '/project/.pixi/envs/' + name;
+            return rInstallationModule.convertNativeEnvToRInstallation({
+                executable: prefix + suffix,
+                home: prefix + '/lib/R',
+                version: '4.4.1',
+                kind: 'Pixi',
+                orthogonal: true,
+                locatorMetadata: {
+                    type: 'pixi',
+                    environment_path: prefix,
+                    manifest_path: '/project/pixi.toml',
+                    environment_name: name,
+                },
+            })!;
+        };
+        const results = deduplicateRInstallations([
+            makePixi('default', '/lib/R/bin/R'),
+            makePixi('analysis', '/bin/R'),
+            makePixi('default', '/bin/R'),
+        ]);
+        assert.deepStrictEqual(
+            results.map((item) => item.binpath),
+            ['/project/.pixi/envs/default/bin/R', '/project/.pixi/envs/analysis/bin/R'],
+        );
+        assert.deepStrictEqual(results[0].packagerMetadata, {
+            kind: 'pixi',
+            environmentPath: '/project/.pixi/envs/default',
+            manifestPath: '/project/pixi.toml',
+            environmentName: 'default',
+        });
     });
 
     test('only caches system-scoped R installations', () => {

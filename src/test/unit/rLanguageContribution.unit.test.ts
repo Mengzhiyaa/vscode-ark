@@ -13,6 +13,7 @@ import type {
     RuntimeStartupPhase,
 } from '../../types/supervisor-api';
 import { RCommandIds } from '../../rCommandIds';
+import { createRDataImporters } from '../../data-import';
 import { RBinaryProvider, RLanguageContribution } from '../../rLanguageContribution';
 import { RInstallation } from '../../runtime/r-installation';
 import * as rInstallationModule from '../../runtime/r-installation';
@@ -530,6 +531,80 @@ suite('[Unit] RLanguageContribution', () => {
         assert.strictEqual(selectInstallationCalls, 0);
     });
 
+    test('generates JSON and SAS import code, preserving table sorts only for SAS', async () => {
+        const importers = createRDataImporters();
+        for (const [extension, reader] of [
+            ['json', 'read_json'],
+            ['sas7bdat', 'read_sas'],
+            ['XPT', 'read_xpt'],
+        ]) {
+            const importer = importers.find((item) => item.fileExtensions.includes(extension.toLowerCase()));
+            assert.ok(importer);
+            const result = await importer.generateCode({
+                fileUri: vscode.Uri.file(path.join(os.tmpdir(), 'my file.' + extension)),
+                variableName: 'records',
+                options: {},
+                view: { rowFilters: [], sortKeys: [{ columnName: 'id', ascending: false }] },
+            });
+            assert.ok(result);
+            assert.ok(result.code.includes('records <- ' + reader + '("'));
+            assert.ok(result.code.includes('my file.' + extension + '"'));
+            assert.strictEqual(result.code.includes('simplifyVector = TRUE'), extension === 'json');
+            assert.strictEqual(result.code.includes('arrange(desc(id))'), extension !== 'json');
+        }
+    });
+
+    test('discovers Pixi in trusted folders without a full refresh and retires it on removal', async () => {
+        const context = makeContext();
+        const provider = new RLanguageContribution(context, {} as ISupervisorFrameworkApi).runtimeProvider;
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ark-pixi-'));
+        const envs = path.join(root, '.pixi', 'envs');
+        fs.mkdirSync(envs, { recursive: true });
+        const changed = new vscode.EventEmitter<vscode.WorkspaceFoldersChangeEvent>();
+        const trusted = new vscode.EventEmitter<void>();
+        const folder = { uri: vscode.Uri.file(root), name: 'project', index: 0 };
+        const workspace = {
+            isTrusted: false,
+            workspaceFolders: [folder],
+            onDidGrantWorkspaceTrust: trusted.event,
+            onDidChangeWorkspaceFolders: changed.event,
+        };
+        const searches: string[] = [];
+        const finder = {
+            find: async (directory: string) => {
+                searches.push(directory);
+                return [
+                    {
+                        kind: 'Pixi' as const,
+                        executable: path.join(envs, 'default', 'bin', 'R'),
+                        home: path.join(envs, 'default', 'lib', 'R'),
+                        version: '4.4.1',
+                        orthogonal: true,
+                    },
+                ];
+            },
+        };
+        const removed: string[] = [];
+        const found = new Promise<RInstallation>((resolve) => provider.onDidDiscoverInstallation(resolve));
+        const removal = provider.onDidRemoveRuntime((event) => removed.push(event.runtimeId));
+        const listener = provider.watchWorkspacePixi(finder, makeLogChannel(), workspace);
+        try {
+            assert.deepStrictEqual(searches, []);
+            workspace.isTrusted = true;
+            trusted.fire();
+            changed.fire({ added: [folder], removed: [] });
+            const installation = await found;
+            const metadata = provider.createRuntimeMetadata(context, installation, makeLogChannel());
+            assert.strictEqual(metadata.cacheable, false);
+            assert.deepStrictEqual(searches, [envs]);
+            changed.fire({ added: [], removed: [folder] });
+            assert.deepStrictEqual(removed, [metadata.runtimeId]);
+        } finally {
+            vscode.Disposable.from(listener, removal, changed, trusted).dispose();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     test('uses positron-compatible runtimeId hashing', () => {
         const contribution = new RLanguageContribution(makeContext(), {} as ISupervisorFrameworkApi);
         const installation = makeInstallation('/opt/R/4.4.1/bin/R');
@@ -549,6 +624,8 @@ suite('[Unit] RLanguageContribution', () => {
 
         assert.strictEqual(metadata.extensionId, contribution.runtimeProvider.extensionId);
         assert.strictEqual(metadata.runtimeId, expectedRuntimeId);
+        assert.strictEqual(metadata.startupBehavior, 'implicit');
+        assert.strictEqual(contribution.runtimeProvider.workspaceRecommendationBehavior, 'immediate');
     });
 
     test('uses a home-relative runtime display path when possible', () => {

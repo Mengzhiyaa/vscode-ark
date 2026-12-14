@@ -12,6 +12,7 @@ import {
     ReasonDiscovered,
     isModuleMetadata,
     isPixiMetadata,
+    matchesRBinaryPath,
     type PackagerMetadata,
     type RInstallation,
 } from './r-installation';
@@ -129,6 +130,8 @@ export async function getRDiscoveryRootSignature(): Promise<RuntimeRootSignature
 function getRFilterSettingsDigest(): string {
     const config = vscode.workspace.getConfiguration('ark');
     const payload = {
+        // Invalidate cached records from the old current => immediate policy.
+        startupPolicy: 2,
         rPath: config.get<string>('r.path') ?? '',
     };
     return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
@@ -185,6 +188,7 @@ interface RInstallationQuickPickItem extends vscode.QuickPickItem {
 }
 
 export async function discoverRInstallations(log: vscode.LogOutputChannel): Promise<RInstallation[]> {
+    const started = performance.now();
     const installations: RInstallation[] = [];
 
     for await (const installation of discoverInstallations(log)) {
@@ -197,7 +201,9 @@ export async function discoverRInstallations(log: vscode.LogOutputChannel): Prom
         log.warn('No R installations found. Configure ark.r.path or make sure RET is available.');
         log.info('You can set ark.r.path in VS Code settings to point to your R binary');
     } else {
-        log.debug(`Discovered ${installations.length} R installation(s)`);
+        log.debug(
+            `R selection ready with ${installations.length} installation(s) after ${Math.round(performance.now() - started)}ms`,
+        );
     }
 
     return installations;
@@ -248,7 +254,9 @@ export async function promptForRPath(
         return {
             label,
             iconPath: getRQuickPickIconPath(),
-            description: getSourceLabel(installation),
+            description: installation.current
+                ? getSourceLabel(installation) + ' · Current'
+                : getSourceLabel(installation),
             detail: installation.binpath,
             picked: preselectBinPath ? installation.binpath === preselectBinPath : installation.current,
             installation,
@@ -307,8 +315,6 @@ async function* discoverInstallations(log: vscode.LogOutputChannel): AsyncGenera
     const configuredInstallation = await getConfiguredInstallation(log, retInstallations);
     const hasConfigured = !!configuredInstallation;
     if (configuredInstallation && shouldYieldInstallation(configuredInstallation, yieldedPaths)) {
-        configuredInstallation.current = true;
-        configuredInstallation.source = 'configured';
         hasCurrent = true;
         yield configuredInstallation;
     }
@@ -352,7 +358,7 @@ async function* discoverInstallations(log: vscode.LogOutputChannel): AsyncGenera
 }
 
 function shouldYieldInstallation(installation: RInstallation, yieldedPaths: Set<string>): boolean {
-    const normalizedPath = canonicalizeBinaryPath(installation.binpath);
+    const normalizedPath = installationKey(installation);
     if (yieldedPaths.has(normalizedPath)) {
         return false;
     }
@@ -386,28 +392,46 @@ async function collectRetInstallations(log: vscode.LogOutputChannel): Promise<RI
         return [];
     }
 
-    const installations = new Map<string, RInstallation>();
+    const results: RInstallation[] = [];
     try {
         for await (const installation of discoverRetInstallations(log)) {
-            const key = canonicalizeBinaryPath(installation.binpath);
-            const existing = installations.get(key);
-            if (!existing) {
-                installations.set(key, installation);
-                continue;
-            }
-            const preferred =
-                (!existing.usable && installation.usable) ||
-                (existing.usable === installation.usable &&
-                    installationMetadataPriority(installation) > installationMetadataPriority(existing))
-                    ? installation
-                    : existing;
-            preferred.reasonDiscovered = [
-                ...new Set([...(existing.reasonDiscovered ?? []), ...(installation.reasonDiscovered ?? [])]),
-            ];
-            installations.set(key, preferred);
+            results.push(installation);
         }
     } catch (error) {
         log.warn(`[rRuntimeDiscoverer] RET discovery failed: ${error}`);
+        return [];
+    }
+    return deduplicateRInstallations(results);
+}
+
+function installationKey(installation: RInstallation): string {
+    const metadata = installation.packagerMetadata;
+    // A Pixi environment may expose bin/R and lib/R/bin/R, and two
+    // environments may link to the same underlying system executable.
+    if (metadata && isPixiMetadata(metadata)) {
+        return canonicalizeBinaryPath(metadata.environmentPath);
+    }
+    return canonicalizeBinaryPath(installation.binpath);
+}
+
+export function deduplicateRInstallations(results: RInstallation[]): RInstallation[] {
+    const installations = new Map<string, RInstallation>();
+    for (const installation of results) {
+        const key = installationKey(installation);
+        const existing = installations.get(key);
+        if (!existing) {
+            installations.set(key, installation);
+            continue;
+        }
+        const priority =
+            Number(installation.usable) - Number(existing.usable) ||
+            installationMetadataPriority(installation) - installationMetadataPriority(existing) ||
+            (installation.source === 'pixi' ? existing.binpath.length - installation.binpath.length : 0);
+        const preferred = priority > 0 ? installation : existing;
+        preferred.reasonDiscovered = [
+            ...new Set([...(existing.reasonDiscovered ?? []), ...(installation.reasonDiscovered ?? [])]),
+        ];
+        installations.set(key, preferred);
     }
     return [...installations.values()];
 }
@@ -418,8 +442,12 @@ export async function resolveRInstallation(
     installations?: RInstallation[],
 ): Promise<RInstallation | undefined> {
     installations ??= await collectRetInstallations(log);
-    const key = canonicalizeBinaryPath(rPath);
-    const discovered = installations.find((installation) => canonicalizeBinaryPath(installation.binpath) === key);
+    const requestedPath = normalizePathForComparison(rPath);
+    const discovered =
+        installations.find((installation) => normalizePathForComparison(installation.binpath) === requestedPath) ??
+        installations.find((installation) =>
+            matchesRBinaryPath(rPath, installation.binpath, installation.packagerMetadata),
+        );
     let installation = discovered;
     if (!installation) {
         try {
@@ -431,9 +459,9 @@ export async function resolveRInstallation(
     return installation ?? (await probeRInstallation(rPath, log));
 }
 
-async function getConfiguredInstallation(
+export async function getConfiguredInstallation(
     log: vscode.LogOutputChannel,
-    installations: RInstallation[],
+    installations?: RInstallation[],
 ): Promise<RInstallation | undefined> {
     const configuredPath = vscode.workspace.getConfiguration('ark').get<string>('r.path');
     log.debug(`Configured ark.r.path: ${configuredPath || '(not set)'}`);
@@ -462,6 +490,8 @@ async function getConfiguredInstallation(
         return undefined;
     }
 
+    installation.current = true;
+    installation.source = 'configured';
     installation.reasonDiscovered = [
         ...new Set([ReasonDiscovered.userSetting, ...(installation.reasonDiscovered ?? [])]),
     ];

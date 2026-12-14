@@ -67,7 +67,8 @@ export class RRuntimeStartupManager implements vscode.Disposable, IRuntimeManage
             this._logChannel,
         );
         this._runtimeManager.registerDiscoveredRuntime?.(this._runtimeProvider.languageId, installation, metadata);
-        return [metadata];
+        const startupBehavior = this._runtimeProvider.workspaceRecommendationBehavior;
+        return [startupBehavior ? { ...metadata, startupBehavior, cacheable: false } : metadata];
     }
 
     dispose(): void {

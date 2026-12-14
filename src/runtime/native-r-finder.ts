@@ -1,7 +1,6 @@
 import * as ch from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PassThrough } from 'stream';
 import * as vscode from 'vscode';
 import * as rpc from 'vscode-jsonrpc/node';
 import type {
@@ -40,12 +39,17 @@ export type NativeDiscoverySource = RetDiscoverySource;
 export type NativeREnvManagerInfo = OptionalPayload<RetEnvManagerInfo>;
 export type NativeREnvLocatorMetadata = RetLocatorMetadata;
 export type NativeREnvRVersionsOverlay = OptionalPayload<RetRVersionsOverlay>;
+type RetWireLocatorMetadata =
+    | { type: 'conda'; environment_path: string }
+    | { type: 'pixi'; environment_path: string; manifest_path: string | null; environment_name: string | null }
+    | { type: 'module'; module_name: string; startup_command: string };
+
 export type NativeREnvInfo = Omit<
     OptionalPayload<RetRInstallation>,
     'manager' | 'locatorMetadata' | 'rversionsOverlay' | 'discoveredBy' | 'environmentVariables'
 > & {
     manager?: NativeREnvManagerInfo;
-    locatorMetadata?: NativeREnvLocatorMetadata;
+    locatorMetadata?: NativeREnvLocatorMetadata | RetWireLocatorMetadata;
     rversionsOverlay?: NativeREnvRVersionsOverlay;
     discoveredBy?: NativeDiscoverySource[];
     environmentVariables?: Record<string, string>;
@@ -135,165 +139,233 @@ interface ConfigurationOptions {
 export interface NativeRFinder extends vscode.Disposable {
     readonly available: boolean;
     refresh(): AsyncIterable<NativeREnvInfo>;
+    find(searchPath: string): Promise<NativeREnvInfo[]>;
     resolve(executable: string): Promise<NativeREnvInfo>;
 }
 
-class NativeRFinderImpl implements NativeRFinder {
-    private readonly connection: rpc.MessageConnection | undefined;
-    private readonly disposables: vscode.Disposable[] = [];
-    private readonly outputChannel: vscode.LogOutputChannel;
-    private lastConfiguration: string | undefined;
-    private refreshRequest: Promise<NativeREnvInfo[]> | undefined;
+interface RetSession {
+    connection: rpc.MessageConnection;
+    process: ch.ChildProcessWithoutNullStreams;
+    closed: Promise<void>;
+    lastConfiguration?: string;
+    configuring?: Promise<void>;
+    refresh?: RefreshBatch;
+}
 
-    readonly available: boolean;
+/** Concurrent refresh callers can replay results already received and then follow new ones. */
+class RefreshBatch {
+    private readonly items: NativeREnvInfo[] = [];
+    private readonly changed = new vscode.EventEmitter<void>();
+    private finished = false;
+    private failure?: Error;
 
-    constructor(extensionPath: string, logChannel: vscode.LogOutputChannel) {
-        this.outputChannel = logChannel;
+    add(item: NativeREnvInfo): void {
+        this.items.push(item);
+        this.changed.fire();
+    }
 
-        const retPath = resolveRetPath(extensionPath);
-        if (!retPath) {
+    finish(error?: Error): void {
+        this.failure = error;
+        this.finished = true;
+        this.changed.fire();
+        this.changed.dispose();
+    }
+
+    async *read(): AsyncIterable<NativeREnvInfo> {
+        let index = 0;
+        while (true) {
+            while (index < this.items.length) {
+                yield this.items[index++];
+            }
+            if (this.failure) {
+                throw this.failure;
+            }
+            if (this.finished) {
+                return;
+            }
+            await new Promise<void>((resolve) => {
+                const listener = this.changed.event(() => {
+                    listener.dispose();
+                    resolve();
+                });
+            });
+        }
+    }
+}
+
+export class NativeRFinderImpl implements NativeRFinder {
+    private session?: RetSession;
+    private readonly retPath?: string;
+    private disposed = false;
+    private readonly closing = new Set<Promise<void>>();
+
+    constructor(
+        extensionPath: string,
+        private readonly outputChannel: vscode.LogOutputChannel,
+        private readonly cacheDirectory?: string,
+        private readonly timeoutMs = 60_000,
+    ) {
+        this.retPath = resolveRetPath(extensionPath);
+        if (!this.retPath) {
             this.outputChannel.info('[NativeRFinder] RET binary not found. Native R discovery unavailable.');
-            this.available = false;
-            return;
         }
+    }
 
-        try {
-            this.connection = this.start(retPath);
-            this.available = true;
-        } catch (error) {
-            this.outputChannel.error(`[NativeRFinder] Failed to start RET server: ${error}`);
-            this.available = false;
-        }
+    get available(): boolean {
+        return !!this.retPath && !this.disposed;
     }
 
     async resolve(executable: string): Promise<NativeREnvInfo> {
-        if (!this.connection) {
-            throw new Error('NativeRFinder is not available');
-        }
-
-        await this.configure();
-        const result = await this.connection.sendRequest<RetRInstallation>('resolve', { executable });
+        const session = await this.configuredSession();
+        const result = await this.request<RetRInstallation>(session, 'resolve', { executable });
         return normalizeNativeREnvInfo(result);
     }
 
+    async find(searchPath: string): Promise<NativeREnvInfo[]> {
+        if (!this.available) {
+            return [];
+        }
+        const session = await this.configuredSession();
+        const results = await this.request<RetRInstallation[] | null>(session, 'find', { searchPath });
+        return this.resolveIncompleteEnvironments(session, (results ?? []).map(normalizeNativeREnvInfo));
+    }
+
     async *refresh(): AsyncIterable<NativeREnvInfo> {
-        if (!this.connection) {
+        if (!this.available) {
             return;
         }
-
-        await this.configure();
-
-        const environments = await this.collectRefreshResults();
-        for (const environment of environments) {
-            yield environment;
+        const session = await this.configuredSession();
+        if (!session.refresh) {
+            const batch = new RefreshBatch();
+            session.refresh = batch;
+            void this.collectRefreshResults(session, batch)
+                .then(
+                    () => batch.finish(),
+                    (error) => batch.finish(error),
+                )
+                .finally(() => {
+                    session.refresh = undefined;
+                });
         }
+        yield* session.refresh.read();
     }
 
     dispose(): void {
-        for (const disposable of this.disposables) {
-            disposable.dispose();
+        this.disposed = true;
+        if (this.session) {
+            this.close(this.session);
         }
-        this.disposables.length = 0;
     }
 
-    private start(retPath: string): rpc.MessageConnection {
-        this.outputChannel.info(`[NativeRFinder] Starting RET server: ${retPath}`);
-
-        const readable = new PassThrough();
-        const writable = new PassThrough();
-        const proc = ch.spawn(retPath, ['server'], { env: process.env });
-
-        proc.stdout.pipe(readable, { end: false });
-        proc.stderr.on('data', (data) => {
-            this.outputChannel.error(`[RET stderr] ${data.toString()}`);
-        });
-        writable.pipe(proc.stdin, { end: false });
-
-        proc.on('error', (error) => {
-            this.outputChannel.error(`[NativeRFinder] RET process error: ${error.message}`);
-        });
-
-        let hasStarted = false;
-        setTimeout(() => {
-            hasStarted = true;
-        }, 2000);
-
-        proc.on('exit', (code, signal) => {
-            if (!hasStarted && code !== null && code !== 0) {
-                this.outputChannel.error(
-                    `[NativeRFinder] RET process exited immediately with code ${code}` +
-                        (signal ? ` (signal: ${signal})` : ''),
-                );
-            }
-        });
-
-        this.disposables.push(
-            new vscode.Disposable(() => {
-                try {
-                    if (proc.exitCode === null) {
-                        proc.kill();
-                    }
-                } catch (error) {
-                    this.outputChannel.error(`[NativeRFinder] Error killing RET process: ${error}`);
-                }
-            }),
-        );
-
-        const disposeStreams = new vscode.Disposable(() => {
-            readable.end();
-            writable.end();
-        });
-
-        const connection = rpc.createMessageConnection(
-            new rpc.StreamMessageReader(readable),
-            new rpc.StreamMessageWriter(writable),
-        );
-
-        this.disposables.push(
-            connection,
-            disposeStreams,
-            connection.onError((error) => {
-                disposeStreams.dispose();
-                this.outputChannel.error(`[NativeRFinder] Connection error: ${error}`);
-            }),
-            connection.onNotification('log', (data: NativeLog) => {
-                switch (data.level) {
-                    case 'info':
-                        this.outputChannel.info(`[RET] ${data.message}`);
-                        break;
-                    case 'warning':
-                        this.outputChannel.warn(`[RET] ${data.message}`);
-                        break;
-                    case 'error':
-                        this.outputChannel.error(`[RET] ${data.message}`);
-                        break;
-                    case 'debug':
-                        this.outputChannel.debug(`[RET] ${data.message}`);
-                        break;
-                    default:
-                        this.outputChannel.trace(`[RET] ${data.message}`);
-                }
-            }),
-            connection.onNotification('telemetry', (data: unknown) => {
-                this.outputChannel.debug(`[RET telemetry] ${JSON.stringify(data)}`);
-            }),
-            connection.onNotification('manager', (data: unknown) => {
-                this.outputChannel.debug(`[RET manager] ${JSON.stringify(data)}`);
-            }),
-            connection.onClose(() => {
-                this.outputChannel.info('[NativeRFinder] RET connection closed');
-            }),
-        );
-
-        connection.listen();
-        return connection;
+    async shutdown(): Promise<void> {
+        this.dispose();
+        await Promise.all(this.closing);
     }
 
-    private async configure(): Promise<void> {
-        if (!this.connection) {
+    private close(session: RetSession): void {
+        if (this.session !== session) {
             return;
         }
+        this.session = undefined;
+        session.connection.dispose();
+        const proc = session.process;
+        // EOF allows RET to finish its three-second probe cleanup before forced termination.
+        proc.stdin.end();
+        const timer = setTimeout(() => {
+            if (proc.exitCode === null && proc.signalCode === null) {
+                proc.kill('SIGKILL');
+            }
+        }, 4000);
+        timer.unref();
+        this.closing.add(session.closed);
+        void session.closed.then(() => {
+            clearTimeout(timer);
+            this.closing.delete(session.closed);
+        });
+    }
 
+    private async request<T>(session: RetSession, method: string, params: object): Promise<T> {
+        if (session !== this.session) {
+            throw new Error('RET connection closed');
+        }
+        // RET notifications lack request IDs. Retire a stalled connection so a
+        // late installation cannot be confused with the next inventory.
+        let timeout: Error | undefined;
+        const timer = setTimeout(() => {
+            timeout = new Error(`RET ${method} timed out after ${this.timeoutMs}ms`);
+            this.outputChannel.warn(`[NativeRFinder] ${timeout.message}`);
+            this.close(session);
+        }, this.timeoutMs);
+        try {
+            return await session.connection.sendRequest<T>(method, params);
+        } catch (error) {
+            throw timeout ?? error;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    private start(retPath: string): RetSession {
+        this.outputChannel.info(`[NativeRFinder] Starting RET server: ${retPath}`);
+        const proc = ch.spawn(retPath, ['server'], { env: process.env, windowsHide: true });
+        const connection = rpc.createMessageConnection(
+            new rpc.StreamMessageReader(proc.stdout),
+            new rpc.StreamMessageWriter(proc.stdin),
+        );
+        const closed = new Promise<void>((resolve) => proc.once('close', () => resolve()));
+        const session: RetSession = { connection, process: proc, closed };
+        proc.stderr.on('data', (data) => {
+            if (!this.disposed) {
+                this.outputChannel.error(`[RET stderr] ${data.toString()}`);
+            }
+        });
+        const fail = (error: Error) => {
+            if (session === this.session) {
+                this.outputChannel.error(`[NativeRFinder] RET connection error: ${error.message}`);
+                this.close(session);
+            }
+        };
+        proc.on('error', fail);
+        proc.stdin.on('error', fail);
+        proc.once('close', () => this.close(session));
+        connection.onError(([error]) => fail(error));
+        connection.onClose(() => this.close(session));
+        connection.onNotification('log', (data: NativeLog) => {
+            switch (data.level) {
+                case 'info':
+                    this.outputChannel.info(`[RET] ${data.message}`);
+                    break;
+                case 'warning':
+                    this.outputChannel.warn(`[RET] ${data.message}`);
+                    break;
+                case 'error':
+                    this.outputChannel.error(`[RET] ${data.message}`);
+                    break;
+                case 'debug':
+                    this.outputChannel.debug(`[RET] ${data.message}`);
+                    break;
+                default:
+                    this.outputChannel.trace(`[RET] ${data.message}`);
+            }
+        });
+        connection.onNotification('telemetry', (data: unknown) => {
+            this.outputChannel.debug(`[RET telemetry] ${JSON.stringify(data)}`);
+        });
+        connection.onNotification('manager', (data: unknown) => {
+            this.outputChannel.debug(`[RET manager] ${JSON.stringify(data)}`);
+        });
+        connection.listen();
+        return session;
+    }
+
+    private async configuredSession(): Promise<RetSession> {
+        if (!this.retPath || this.disposed) {
+            throw new Error('NativeRFinder is not available');
+        }
+        const session = (this.session ??= this.start(this.retPath));
+        while (session.configuring) {
+            await session.configuring;
+        }
         const workspaceDirectories = vscode.workspace.workspaceFolders?.map((folder) => folder.uri.fsPath) ?? [];
         const arkConfig = vscode.workspace.getConfiguration('ark');
         const condaExecutable = arkConfig.get<string>('conda.path');
@@ -301,72 +373,65 @@ class NativeRFinderImpl implements NativeRFinder {
         const executables = configuredRPath && fs.existsSync(configuredRPath) ? [configuredRPath] : undefined;
 
         const options: ConfigurationOptions = {
+            cacheDirectory: this.cacheDirectory,
             workspaceDirectories,
             executables,
             condaExecutable: condaExecutable || undefined,
         };
 
         const serializedOptions = JSON.stringify(options);
-        if (serializedOptions === this.lastConfiguration) {
-            return;
+        if (serializedOptions !== session.lastConfiguration) {
+            if (session.refresh) {
+                // Installation notifications cannot be attributed to a configuration.
+                this.close(session);
+                return this.configuredSession();
+            }
+            session.configuring = this.request<void>(session, 'configure', options);
+            try {
+                await session.configuring;
+                session.lastConfiguration = serializedOptions;
+            } finally {
+                session.configuring = undefined;
+            }
         }
-
-        try {
-            await this.connection.sendRequest('configure', options);
-            this.lastConfiguration = serializedOptions;
-            this.outputChannel.debug('[NativeRFinder] Configuration sent');
-        } catch (error) {
-            this.outputChannel.error(`[NativeRFinder] Configure error: ${error}`);
-            throw error;
-        }
+        return session;
     }
 
-    private async collectRefreshResults(): Promise<NativeREnvInfo[]> {
-        if (!this.connection) {
-            return [];
-        }
-
-        if (!this.refreshRequest) {
-            this.refreshRequest = this.doCollectRefreshResults().finally(() => {
-                this.refreshRequest = undefined;
-            });
-        }
-
-        return this.refreshRequest;
-    }
-
-    private async doCollectRefreshResults(): Promise<NativeREnvInfo[]> {
-        if (!this.connection) {
-            return [];
-        }
-
-        const environments: NativeREnvInfo[] = [];
-        const disposable = this.connection.onNotification('installation', (data: RetRInstallation) => {
-            const environment = normalizeNativeREnvInfo(data);
-            this.outputChannel.info(
-                `[NativeRFinder] Discovered: ${environment.executable || environment.home || '(unknown)'}`,
-            );
-            environments.push(environment);
+    private async collectRefreshResults(session: RetSession, batch: RefreshBatch): Promise<void> {
+        const started = performance.now();
+        let count = 0;
+        const incomplete: NativeREnvInfo[] = [];
+        const listener = session.connection.onNotification('installation', (data: RetRInstallation) => {
+            const item = normalizeNativeREnvInfo(data);
+            count++;
+            if (count === 1) {
+                this.outputChannel.debug(
+                    `[NativeRFinder] First installation after ${Math.round(performance.now() - started)}ms`,
+                );
+            }
+            if (item.executable && item.version && item.home) {
+                batch.add(item);
+            } else {
+                incomplete.push(item);
+            }
         });
-
         try {
-            const { duration } = await this.connection.sendRequest<{ duration: number }>('refresh', {});
-            this.outputChannel.info(`[NativeRFinder] Refresh completed in ${duration}ms`);
-        } catch (error) {
-            this.outputChannel.error(`[NativeRFinder] Refresh error: ${error}`);
-            throw error;
+            const { duration } = await this.request<{ duration: number }>(session, 'refresh', {});
+            this.outputChannel.info(
+                `[NativeRFinder] Refresh received ${count} installations in ${Math.round(performance.now() - started)}ms (server ${duration}ms)`,
+            );
         } finally {
-            disposable.dispose();
+            listener.dispose();
         }
-
-        return this.resolveIncompleteEnvironments(environments);
+        for (const item of await this.resolveIncompleteEnvironments(session, incomplete)) {
+            batch.add(item);
+        }
     }
 
-    private async resolveIncompleteEnvironments(environments: NativeREnvInfo[]): Promise<NativeREnvInfo[]> {
-        if (!this.connection) {
-            return [];
-        }
-
+    private async resolveIncompleteEnvironments(
+        session: RetSession,
+        environments: NativeREnvInfo[],
+    ): Promise<NativeREnvInfo[]> {
         const resolvedEnvironments: NativeREnvInfo[] = [];
         for (const environment of environments) {
             if (environment.executable && environment.version && environment.home) {
@@ -379,7 +444,7 @@ class NativeRFinderImpl implements NativeRFinder {
             }
 
             try {
-                const resolvedEnvironment = await this.connection.sendRequest<RetRInstallation>('resolve', {
+                const resolvedEnvironment = await this.request<RetRInstallation>(session, 'resolve', {
                     executable: environment.executable,
                 });
                 const normalized = normalizeNativeREnvInfo(resolvedEnvironment);
@@ -387,6 +452,9 @@ class NativeRFinderImpl implements NativeRFinder {
                     resolvedEnvironments.push(normalized);
                 }
             } catch (error) {
+                if (this.session !== session) {
+                    throw error;
+                }
                 this.outputChannel.warn(`[NativeRFinder] Failed to resolve ${environment.executable}: ${error}`);
             }
         }
@@ -395,7 +463,7 @@ class NativeRFinderImpl implements NativeRFinder {
     }
 }
 
-let finder: NativeRFinder | undefined;
+let finder: NativeRFinderImpl | undefined;
 
 export function getNativeRFinder(
     extensionPath: string,
@@ -403,7 +471,8 @@ export function getNativeRFinder(
     context?: vscode.ExtensionContext,
 ): NativeRFinder {
     if (!finder) {
-        finder = new NativeRFinderImpl(extensionPath, logChannel);
+        const storage = context?.globalStorageUri;
+        finder = new NativeRFinderImpl(extensionPath, logChannel, storage && path.join(storage.fsPath, 'ret-cache'));
         if (context) {
             context.subscriptions.push(finder);
         }
@@ -412,7 +481,8 @@ export function getNativeRFinder(
     return finder;
 }
 
-export function disposeNativeRFinder(): void {
-    finder?.dispose();
+export async function disposeNativeRFinder(): Promise<void> {
+    const previous = finder;
     finder = undefined;
+    await previous?.shutdown();
 }
