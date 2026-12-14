@@ -362,12 +362,7 @@ export function generateNanoparquetImportCode(request: NanoparquetImportRequest)
     );
 }
 
-/**
- * Builds the readr, readxl, and nanoparquet data importers, which generate the code that loads
- * a delimited file, Excel workbook, or Parquet file into a data frame. Generation is pure
- * TypeScript; no R runtime is involved, so the importers can be built and exercised without
- * registering them.
- */
+/** Builds the R importers without starting an R session. */
 export function createRDataImporters(): IDataImporter[] {
     return [
         {
@@ -412,6 +407,38 @@ export function createRDataImporters(): IDataImporter[] {
                     view: request.view,
                 }),
         },
+        {
+            id: 'r.jsonlite',
+            languageId: 'r',
+            displayName: 'R (jsonlite)',
+            fileExtensions: ['json'],
+            reservedNames: R_RESERVED_NAMES,
+            generateCode: async (request) =>
+                assembleRImportCode(
+                    'jsonlite',
+                    `read_json(${pathLiteralFor(request)}, simplifyVector = TRUE)`,
+                    request.variableName,
+                    undefined,
+                    undefined,
+                ),
+        },
+        {
+            id: 'r.haven',
+            languageId: 'r',
+            displayName: 'R (haven)',
+            fileExtensions: ['sas7bdat', 'xpt'],
+            reservedNames: R_RESERVED_NAMES,
+            generateCode: async (request) => {
+                const reader = /\.xpt$/i.test(request.fileUri.path) ? 'read_xpt' : 'read_sas';
+                return assembleRImportCode(
+                    'haven',
+                    `${reader}(${pathLiteralFor(request)})`,
+                    request.variableName,
+                    request.view,
+                    undefined,
+                );
+            },
+        },
     ];
 }
 
@@ -428,7 +455,7 @@ function pathLiteralFor(request: IDataImportRequest): string {
     return `"${escapeRString(filePath.replace(/\\/g, '/'))}"`;
 }
 
-/** Registers the readr, readxl, and nanoparquet data importers with the Data Explorer. */
+/** Registers the R data importers with the Data Explorer. */
 export function registerRDataImporters(api: ISupervisorFrameworkApi): vscode.Disposable {
     const registrations: vscode.Disposable[] = [];
     try {
