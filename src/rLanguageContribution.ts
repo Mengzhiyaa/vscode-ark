@@ -47,7 +47,7 @@ import {
     rRuntimeDiscoverer,
     resolveRInstallation,
 } from './runtime/provider';
-import { setNativeRFinder } from './runtime/provider-ret';
+import { hasNativeRFinder, setNativeRFinder } from './runtime/provider-ret';
 import {
     convertNativeEnvToRInstallation,
     friendlyReason,
@@ -520,6 +520,12 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
             clearTimeout(timer);
             cancellation.dispose();
         }
+    }
+
+    // Installing R in an existing Conda environment can leave every system root
+    // unchanged. RET refreshes the inventory and reuses its own probe cache.
+    get alwaysRediscover(): boolean {
+        return hasNativeRFinder();
     }
 
     getDiscoveryRootSignature() {

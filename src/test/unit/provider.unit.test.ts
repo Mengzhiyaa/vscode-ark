@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { RLanguageRuntimeProvider } from '../../rLanguageContribution';
 import * as providerRetModule from '../../runtime/provider-ret';
 import * as rInstallationModule from '../../runtime/r-installation';
 import {
@@ -106,6 +107,15 @@ suite('[Unit] provider discovery', () => {
         (
             rInstallationModule as { probeRInstallation: typeof rInstallationModule.probeRInstallation }
         ).probeRInstallation = originalProbeRInstallation;
+    });
+
+    test('refreshes the inventory when RET can discover changes outside the system roots', () => {
+        const provider = new RLanguageRuntimeProvider({} as vscode.ExtensionContext);
+        const ret = providerRetModule as { hasNativeRFinder: typeof providerRetModule.hasNativeRFinder };
+        ret.hasNativeRFinder = () => false;
+        assert.strictEqual(provider.alwaysRediscover, false);
+        ret.hasNativeRFinder = () => true;
+        assert.strictEqual(provider.alwaysRediscover, true);
     });
 
     test('does not fall back to legacy TypeScript discovery when RET is unavailable', async () => {

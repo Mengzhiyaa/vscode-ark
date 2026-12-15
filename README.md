@@ -24,7 +24,9 @@ path of `target/release/ret` (`ret.exe` on Windows) and reload the window.
 This keeps the local build in use across bundled binary reinstalls.
 Clear the setting to return to the bundled version.
 
-RET caches probe results in the extension's global storage under `ret-cache`.
+When RET is available, Ark refreshes the R list on each discovery pass so
+new installations in existing Conda environments appear on window reload.
+RET reuses probe results from the extension's global storage under `ret-cache`.
 Concurrent refreshes share one stream. The R selector waits for a complete
 inventory before applying path preferences and removing duplicates. The Ark
 log records the first notification, request duration and selector readiness.
