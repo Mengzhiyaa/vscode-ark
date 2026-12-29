@@ -42,6 +42,7 @@ import {
     getBestRInstallation,
     getConfiguredInstallation,
     getRDiscoveryRootSignature,
+    getRRuntimePickerInfo,
     isRRuntimeCacheable,
     promptForRPath,
     rRuntimeDiscoverer,
@@ -418,6 +419,10 @@ export class RLanguageRuntimeProvider implements ILanguageRuntimeProvider<RInsta
 
     formatRuntimeName(installation: RInstallation): string {
         return formatRuntimeName(installation);
+    }
+
+    getRuntimePickerInfo(installation: RInstallation) {
+        return getRRuntimePickerInfo(installation);
     }
 
     getRuntimeIconPath(_installation: RInstallation): vscode.IconPath | undefined {

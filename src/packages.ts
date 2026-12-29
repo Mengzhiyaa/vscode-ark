@@ -4,11 +4,13 @@ import type {
     ILanguageRuntimePackageManager,
     ILanguageRuntimeSession,
     LanguageRuntimePackage,
+    PackageSearchOptions,
     PackageSpec,
     PackageRepositoryRequest,
     PackageRepositoryResponse,
 } from './types/supervisor-api';
 import { resolveRRepositoryUrl } from './packageRepository';
+import { RRepositoryIndex } from './repositoryIndex';
 import { requestPackageRepository } from './packageRepositoryRequest';
 import type { PersistedRMetadataExtra } from './runtime/r-installation';
 import { RuntimeCodeExecutionModeValue, RuntimeErrorBehaviorValue } from './rExecution';
@@ -21,6 +23,7 @@ interface RPackageInstallation {
 }
 
 export class RPackageManager implements ILanguageRuntimePackageManager {
+    private readonly _repositoryIndex: RRepositoryIndex;
     private _pakRecommendationShown = false;
     private _isRenvProject: boolean | undefined;
     private _renvProbe: Promise<boolean> | undefined;
@@ -31,8 +34,10 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
         private readonly _session: ILanguageRuntimeSession,
         private readonly _services: ILanguageContributionServices,
     ) {
+        this._repositoryIndex = new RRepositoryIndex(_session, _services.logChannel);
         this._runtimeSubscription = _session.onDidChangeRuntimeState?.((state) => {
             if (['starting', 'restarting', 'exited'].includes(String(state))) {
+                this._repositoryIndex.reset();
                 this._isRenvProject = undefined;
                 this._renvProbe = undefined;
                 this._renvGeneration++;
@@ -42,6 +47,7 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
 
     dispose(): void {
         this._runtimeSubscription?.dispose();
+        this._repositoryIndex.reset();
         this._renvGeneration++;
     }
 
@@ -218,8 +224,16 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
         this._invalidatePackageResourceCaches();
     }
 
-    async searchPackages(query: string, token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]> {
+    async searchPackages(
+        query: string,
+        token?: vscode.CancellationToken,
+        options?: PackageSearchOptions,
+    ): Promise<LanguageRuntimePackage[]> {
         this._throwIfCancellationRequested(token);
+        if (options?.exact) {
+            const name = await this._repositoryIndex.find(query, this._getConfiguredInstaller() !== 'base', token);
+            return name ? [{ id: name, name, displayName: name, version: '0' }] : [];
+        }
         const method = await this._resolveMethod(false);
         return (await this._callMethod<LanguageRuntimePackage[] | null>('pkg_search', token, query, method)) ?? [];
     }
@@ -484,7 +498,6 @@ export class RPackageManager implements ILanguageRuntimePackageManager {
     }
 
     private _invalidatePackageResourceCaches(): void {
-        // Positron invalidates cached package resources here. vscode-ark does not
-        // currently cache package-backed resources outside the runtime.
+        this._repositoryIndex.reset();
     }
 }

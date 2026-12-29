@@ -250,13 +250,11 @@ export async function promptForRPath(
     }
 
     const items: RInstallationQuickPickItem[] = installations.map((installation) => {
-        const label = formatRuntimeName(installation);
+        const { label, description } = getRRuntimePickerInfo(installation);
         return {
             label,
             iconPath: getRQuickPickIconPath(),
-            description: installation.current
-                ? getSourceLabel(installation) + ' · Current'
-                : getSourceLabel(installation),
+            description: installation.current ? description + ' · ' + vscode.l10n.t('Current') : description,
             detail: installation.binpath,
             picked: preselectBinPath ? installation.binpath === preselectBinPath : installation.current,
             installation,
@@ -508,13 +506,37 @@ function canonicalizeBinaryPath(binaryPath: string): string {
     return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
+export function getRRuntimePickerInfo(installation: RInstallation) {
+    const metadata = installation.packagerMetadata;
+    const version = `R ${installation.version}`;
+    const label = installation.rversionsOverlay?.label || installation.displayName || version;
+    let source = getSourceLabel(installation);
+    if (metadata?.kind === 'module') {
+        source = vscode.l10n.t('Module: {0}', metadata.moduleName);
+    } else if (metadata?.kind === 'pixi') {
+        source = `Pixi: ${metadata.environmentName || path.basename(metadata.environmentPath)}`;
+    } else if (metadata?.kind === 'conda') {
+        source = `Conda: ${path.basename(metadata.environmentPath)}`;
+    }
+
+    return {
+        label,
+        description: [label.includes(installation.version) ? undefined : version, source, installation.arch]
+            .filter(Boolean)
+            .join(' · '),
+        group: 'R',
+        recommendationReason: installation.current ? vscode.l10n.t('Current R installation') : undefined,
+        unsupported: !installation.supported,
+    };
+}
+
 function getSourceLabel(installation: RInstallation): string {
     const reasonDiscovered = installation.reasonDiscovered ?? [];
 
     for (const reason of reasonDiscovered) {
         switch (reason) {
             case ReasonDiscovered.userSetting:
-                return 'Configured';
+                return vscode.l10n.t('Configured');
             case ReasonDiscovered.CONDA:
                 return 'Conda';
             case ReasonDiscovered.PIXI:
@@ -522,7 +544,7 @@ function getSourceLabel(installation: RInstallation): string {
             case ReasonDiscovered.HOMEBREW:
                 return 'Homebrew';
             case ReasonDiscovered.MODULE:
-                return 'Module';
+                return vscode.l10n.t('Module');
             case ReasonDiscovered.RIG:
                 return 'Rig';
             case ReasonDiscovered.RVERSIONS:
@@ -536,7 +558,7 @@ function getSourceLabel(installation: RInstallation): string {
             case ReasonDiscovered.MAC_PORTS:
                 return 'MacPorts';
             case ReasonDiscovered.WINDOWS_REGISTRY:
-                return 'Windows Registry';
+                return vscode.l10n.t('Windows Registry');
             case ReasonDiscovered.SCOOP:
                 return 'Scoop';
             case ReasonDiscovered.CHOCOLATEY:
@@ -547,13 +569,13 @@ function getSourceLabel(installation: RInstallation): string {
             case ReasonDiscovered.LINUX_GLOBAL:
             case ReasonDiscovered.MAC_FRAMEWORK:
             case ReasonDiscovered.WINDOWS_HQ:
-                return 'System';
+                return vscode.l10n.t('System');
         }
     }
 
     switch (installation.source) {
         case 'configured':
-            return 'Configured';
+            return vscode.l10n.t('Configured');
         case 'conda':
             return 'Conda';
         case 'pixi':
@@ -562,7 +584,7 @@ function getSourceLabel(installation: RInstallation): string {
             return 'PATH';
         case 'system':
         default:
-            return 'System';
+            return vscode.l10n.t('System');
     }
 }
 

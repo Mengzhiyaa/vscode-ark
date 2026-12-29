@@ -329,9 +329,22 @@ export interface ILanguageRuntimeProvider<TInstallation = unknown> {
     readonly lspFactory?: ILanguageLspFactory;
     discoverInstallations(logChannel: vscode.LogOutputChannel): AsyncGenerator<TInstallation>;
     resolveInitialInstallation(logChannel: vscode.LogOutputChannel): Promise<TInstallation | undefined>;
+    /** Choose a fallback from the current inventory, including additions and removals since discovery.
+     * Must be synchronous and free of I/O. Return undefined when no installation is suitable.
+     */
+    recommendInstallation?(installations: readonly TInstallation[]): TInstallation | undefined;
     promptForInstallation(logChannel: vscode.LogOutputChannel, options?: ILanguageInstallationPickerOptions): Promise<TInstallation | undefined>;
     formatRuntimeName(installation: TInstallation): string;
     getRuntimeIconPath?(installation: TInstallation): vscode.IconPath | undefined;
+    /** Optional localized picker labels for an installation. Paths and runtime identities stay unchanged. */
+    getRuntimePickerInfo?(installation: TInstallation): {
+        label?: string;
+        description?: string;
+        group?: string;
+        recommendationReason?: string;
+        unsupported?: boolean;
+        hidden?: boolean;
+    };
     getRuntimePath(installation: TInstallation): string;
     getRuntimeSource(installation: TInstallation): string;
     createRuntimeMetadata(context: vscode.ExtensionContext, installation: TInstallation, logChannel: vscode.LogOutputChannel): LanguageRuntimeMetadata;
@@ -632,6 +645,10 @@ export interface LanguageRuntimePackage {
     publishedDate?: string;
     attached?: boolean;
     outdated?: boolean;
+    /** Provided by the interpreter bundle, possibly alongside a user-installed copy. */
+    bundled?: boolean;
+    /** Version installed in the environment independently of the bundle. */
+    environmentVersion?: string;
     description?: string;
     title?: string;
     author?: string;
@@ -682,6 +699,10 @@ export interface PackageSpec {
     name: string;
     version?: string;
 }
+export interface PackageSearchOptions {
+    /** Look up one package name for a background availability check, e.g. after a Console error. */
+    readonly exact?: boolean;
+}
 export interface ILanguageRuntimePackageManager {
     dispose?(): void;
     packageRepositoryUrl?(token?: vscode.CancellationToken): Promise<string | undefined>;
@@ -692,7 +713,7 @@ export interface ILanguageRuntimePackageManager {
     uninstallPackages(packageNames: string[], token?: vscode.CancellationToken): Promise<void>;
     updatePackages(packages: PackageSpec[], token?: vscode.CancellationToken): Promise<void>;
     updateAllPackages(token?: vscode.CancellationToken): Promise<void>;
-    searchPackages(query: string, token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]>;
+    searchPackages(query: string, token?: vscode.CancellationToken, options?: PackageSearchOptions): Promise<LanguageRuntimePackage[]>;
     searchPackageVersions(name: string, token?: vscode.CancellationToken): Promise<string[]>;
     getPackageMetadata?(packageNames: string[], token?: vscode.CancellationToken): Promise<Map<string, Partial<LanguageRuntimePackage>> | undefined>;
 }
@@ -719,7 +740,7 @@ export interface IPositronPackagesInstance {
     uninstallPackages(packageNames: string[], token?: vscode.CancellationToken): Promise<void>;
     updatePackages(packages: PackageSpec[], token?: vscode.CancellationToken): Promise<void>;
     updateAllPackages(token?: vscode.CancellationToken): Promise<void>;
-    searchPackages(query: string, token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]>;
+    searchPackages(query: string, token?: vscode.CancellationToken, options?: PackageSearchOptions): Promise<LanguageRuntimePackage[]>;
     searchPackageVersions(name: string, token?: vscode.CancellationToken): Promise<string[]>;
 }
 export interface IPositronPackagesService extends vscode.Disposable {
@@ -744,7 +765,7 @@ export interface IPositronPackagesService extends vscode.Disposable {
     uninstallPackages(packageNames: string[], token?: vscode.CancellationToken): Promise<void>;
     updatePackages(packages: PackageSpec[], token?: vscode.CancellationToken): Promise<void>;
     updateAllPackages(token?: vscode.CancellationToken): Promise<void>;
-    searchPackages(query: string, token?: vscode.CancellationToken): Promise<LanguageRuntimePackage[]>;
+    searchPackages(query: string, token?: vscode.CancellationToken, options?: PackageSearchOptions): Promise<LanguageRuntimePackage[]>;
     searchPackageVersions(name: string, token?: vscode.CancellationToken): Promise<string[]>;
 }
 export interface INotebookSessionUriChangedEvent {
@@ -1041,6 +1062,8 @@ export interface IDataExplorerBackendTransport extends vscode.Disposable {
     readonly datasetId?: string;
     readonly clientId?: string;
     readonly onDidEmitEvent?: vscode.Event<IDataExplorerBackendEvent>;
+    /** Rebuild the dataset from its source. Omit for read-only snapshots. */
+    refresh?(): Promise<void>;
     handleRpc(request: IDataExplorerBackendRpcRequest): Promise<unknown>;
 }
 /**
@@ -1344,6 +1367,8 @@ export interface IDataConnectionProfile {
     connectionName: string;
     mechanismId: string;
     parameterValues: DataConnectionParameterValues;
+    /** Chosen at creation. Existing profiles default to global storage. */
+    readonly scope?: 'workspace' | 'global';
     autoConnect?: boolean;
 }
 export interface ISupervisorFrameworkApi {
